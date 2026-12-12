@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#faf9f6"><title>Home · Care Assistant</title><link rel="stylesheet" href="./customer.css"><script defer src="./config.js"></script><script defer src="./workspace-config.js"></script><link rel="stylesheet" href="./passport.css"><script defer src="./passport-state.js"></script><script defer src="./passport-ui.js"></script><script defer src="./workspace.js"></script></head>
+<body>
+<header><div class="bar"><a class="brand" href="#home"><b class="logo" data-icon="home"></b>Care Assistant</a><nav aria-label="Primary navigation"><a href="#home" data-icon="home">Home</a><a href="#ask" data-icon="spark">Ask AI</a><a href="#care" data-icon="layers">My Care</a></nav><small class="academic">Independent academic prototype · Offline mock</small></div></header>
+<main>
+<section id="home" class="page">
+<h1 class="home-title">Your care centre</h1>
+<article class="visit-preview"><div class="visit-meta"><span>Completed service</span><span class="source-pill">Fictional visit</span></div>
+<h2>Living room AC</h2><p class="visit-date">11 Dec 2026</p><p>Filters cleaned and capacitor replaced. Review the completed visit and choose what to save.</p>
+<button class="primary" id="openExample" type="button" onclick="openExampleVisit()">Review service report</button></article>
+<h2>Ask about a service</h2><div><form id="discover" class="discover"><label class="sr" for="discovery">Describe a fictional service requirement</label><i data-icon="search"></i><input id="discovery" required maxlength="400" placeholder="What would you like help with?"><button aria-label="Ask the Service Advisor" data-icon="arrow"></button></form></div>
+<h2>Explore services</h2><div class="services" id="services"></div>
+<a class="care-preview" href="#care"><i class="round" data-icon="layers"></i><span><small class="overline">My Care Centre</small><strong>A place for your care records</strong><span>Review a fictional report or return to saved profiles.</span></span><i data-icon="chevron"></i></a>
+</section>
+<section id="ask" class="page chatpage" hidden><div class="screen-heading"><div class="round purple" data-icon="spark"></div><div><p class="overline">Ask AI</p><h1>Service Advisor</h1></div><button id="reset" class="light" type="button">Start over</button></div>
+<div class="chatbox"><div id="contextBar" hidden></div><div id="thread" role="log" aria-label="Service Advisor conversation" aria-live="polite"></div>
+<section id="answer" hidden aria-label="Service recommendation"><p class="overline">Potential service category</p><h2 id="answerTitle"></h2><p id="category"></p><div id="reason"></div><div class="fit"><b>What needs confirmation</b><p id="fit"></p><small id="uncertainty"></small></div><b>Next step</b><p id="step"></p><details><summary>Catalogue evidence</summary><p id="scope"></p><small id="source"></small></details>
+<button type="button" class="primary" id="reviewBrief" data-icon="report">Review service brief</button>
+
+<fieldset id="feedback"><legend>Was this useful?</legend><button data-vote="helpful">Helpful</button><button data-vote="unhelpful">Not helpful</button></fieldset></section>
+<div id="quick" aria-label="Suggested replies"></div>
+<form id="form"><label class="sr" for="message">Your message to the Service Advisor</label><textarea id="message" required maxlength="400" rows="1" placeholder="Describe your request…" aria-describedby="privacy"></textarea><button type="submit" id="send" data-icon="arrow" aria-label="Send message"></button></form>
+<p class="small" id="privacy">Try fictional details only. Leave out names and addresses.</p><output id="status" role="status"></output><button id="retry" class="light" hidden>Retry message</button></div></section>
+<section id="care" class="page care-ui" hidden><p id="storageNotice" role="alert"></p><div id="appRoot"></div></section>
+<section id="evaluator" class="page care-ui" hidden><h1>Evaluator tools</h1><div class="flex flex-wrap gap-2">
+      <button data-jump="report" onclick="navigateTo('report')" class="eval-pill px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors">1. Service Report</button>
+      <button data-jump="centre" onclick="navigateTo('centre')" class="eval-pill px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors">2. My Care Centre</button>
+      <button data-jump="history" onclick="jumpProfile('history')" class="eval-pill px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors">3. Appliance History</button>
+      <button data-jump="assistant" onclick="jumpProfile('assistant')" class="eval-pill px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors">4. Care Assistant</button>
+    <button onclick="simulateVisit()">Simulate completed visit</button><button onclick="openModal('guardrailsModal')">Scope and safeguards</button><a href="./check.html">Connection check</a></div></section>
+<footer><a href="#evaluator">Evaluator tools</a></footer><dialog id="brief" aria-labelledby="briefTitle"><div class="sheet-head"><div><p class="overline">Service Advisor</p><h2 id="briefTitle">Your service brief</h2></div><button type="button" id="closeBrief" aria-label="Close service brief">×</button></div>
+<fieldset id="briefFields"><legend>Choose the details to copy</legend></fieldset>
+<label class="preview-label" for="summary">Plain-text preview</label><textarea id="summary" readonly rows="6"></textarea>
+<button class="primary" type="button" id="copy" data-icon="copy">Copy brief</button><output id="copyStatus" role="status"></output></dialog></main>
+<div class="care-ui"><div id="toastContainer" role="status"></div><div id="inAppModalBackdrop" class="hidden fixed inset-0 bg-black/45 z-40 flex items-center justify-center p-3"><div id="inAppModalContent" role="dialog" aria-modal="true" aria-label="Care details" class="w-full bg-white rounded-2xl overflow-y-auto"></div></div><div id="guardrailsModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[88vh] overflow-y-auto shadow-2xl border border-gray-200 animate-fade-up">
+      <div class="sticky top-0 bg-white border-b border-gray-100 px-5 py-4 flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-[#4F46E5]">NextLeap Graduation Project</span>
+          <h2 class="text-base font-bold text-[#111111] font-display">Concept 04: Scope & Guardrails</h2>
+        </div>
+        <button onclick="closeModal('guardrailsModal')" class="p-2 rounded-lg text-gray-500 hover:bg-gray-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-sm text-[#59606B] leading-relaxed">
+        <div class="p-3.5 rounded-xl bg-[#F7F7F9] border border-gray-200">
+          <p class="font-semibold text-[#111111] mb-1">Core Hypothesis</p>
+          <p class="text-xs">After a completed service, customers receive a simulated, structured report and can optionally save it to their <strong>Personalised Care Centre (Service Passport)</strong>. Retrieving confirmed history at a later moment of genuine need reduces friction and builds trust without discounts or nudging.</p>
+        </div>
+
+        <div class="space-y-2">
+          <p class="font-semibold text-[#111111] text-xs uppercase tracking-wider">Strict MVP Boundaries</p>
+          <ul class="space-y-1.5 text-xs">
+            <li class="flex items-start gap-2"><span class="text-[#0F7B52] font-bold">✓</span><span><strong>No live booking or messaging:</strong> Never books services, contacts professionals, or scrapes UC accounts.</span></li>
+            <li class="flex items-start gap-2"><span class="text-[#0F7B52] font-bold">✓</span><span><strong>Strict source labelling:</strong> Simulated reports, customer edits and external records carry explicit source labels.</span></li>
+            <li class="flex items-start gap-2"><span class="text-[#0F7B52] font-bold">✓</span><span><strong>AI honesty gate:</strong> AI structures notes and summarizes saved history only. It never diagnoses faults definitively or invents prices/warranty coverage.</span></li>
+            <li class="flex items-start gap-2"><span class="text-[#0F7B52] font-bold">✓</span><span><strong>Retention safeguard:</strong> Warranty claims or rework visits are explicitly flagged as <em>not</em> eligible repeat bookings.</span></li>
+            <li class="flex items-start gap-2"><span class="text-[#0F7B52] font-bold">✓</span><span><strong>Optional enrolment & user control:</strong> Users can view reports without saving, edit/delete records, export data, or reset session state.</span></li>
+          </ul>
+        </div>
+
+        <div class="pt-2 flex justify-end">
+          <button onclick="closeModal('guardrailsModal')" class="px-4 py-2 rounded-xl bg-[#111111] text-white text-xs font-semibold hover:bg-black/85 transition-colors">Got it, return to prototype</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  </div></body></html>

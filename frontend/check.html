@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5f1">
+  <title>Connection check · UC project workspace</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./config.js"></script><script defer src="./app.js"></script>
+</head>
+<body>
+  <header><div class="mark" aria-hidden="true">uc</div><a href="./">Project workspace</a></header>
+  <main>
+    <p class="context">MVP foundation</p>
+    <h1>Connection check</h1>
+    <p class="intro">Send a synthetic fixture through the app to verify the backend connection.</p>
+    <section aria-labelledby="fixture">
+      <div class="row"><h2 id="fixture">Test fixture</h2><span class="mode">Offline mock</span></div>
+      <dl><div><dt>Input</dt><dd>synthetic-ping</dd></div>
+      <div><dt>Expected reply</dt><dd>pong</dd></div></dl>
+      <button type="button" id="run">Run connection check</button>
+      <output id="result" role="status" aria-live="polite">Ready to run.</output>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,219 @@
+const $ = s => document.querySelector(s);
+const node = (tag, text) => Object.assign(document.createElement(tag), {textContent:text});
+const paths = {
+  home:"M3 11 12 3l9 8 M5 10v10h5v-6h4v6h5V10",
+  spark:"m12 3 2.3 6.7L21 12l-6.7 2.3L12 21l-2.3-6.7L3 12l6.7-2.3Z",
+  layers:"m3 8 9-5 9 5-9 5Z M3 12l9 5 9-5 M3 16l9 5 9-5",
+  search:"M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0",
+  arrow:"M4 12h15 M13 5l7 7-7 7", chevron:"m9 6 6 6-6 6",
+  repair:"M14 6a5 5 0 0 0-6 6l-5 5a2.2 2.2 0 0 0 3 3l6-6a5 5 0 0 0 6-6l-3 3-3-3 3-3Z",
+  clean:"m8 4 2-2 3 3-2 2 M10 7l3-3 5 5-3 3 M15 12l4 6-6 4-5-6Z M4 7v4 M2 9h4",
+  install:"M3 5h18 M5 5v15l5-3V5 M19 5v15l-5-3V5 M7 6v8 M17 6v8",
+  washer:"M4 3h16v18H4Z M4 8h16 M8 5.5h2 M16 14a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
+  person:"M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 8 0 0 1 16 0",
+  report:"M6 3h9l4 4v14H6Z M14 3v5h5 M9 12h7 M9 16h5",
+  clock:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l4 2",
+  shield:"m12 2 8 3v6c0 5-4 8-8 11-4-3-8-6-8-11V5Z M9 12l2 2 4-5",
+  leaf:"M4 19C1 8 9 4 21 3c-1 10-4 17-15 15 M3 21l11-11",
+  folder:"M3 7V4h7l3 3h8v13H3Z",copy:"M8 8h12v13H8Z M5 16H3V3h13v2"
+};
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 24 24"); svg.setAttribute("aria-hidden","true");
+  const path = document.createElementNS(svg.namespaceURI,"path");
+  path.setAttribute("d",paths[name]); svg.append(path); return svg;
+}
+document.querySelectorAll("[data-icon]").forEach(el => el.prepend(icon(el.dataset.icon)));
+let careContext=null;
+let session=null, busy=false, pending=null;
+const message=$("#message"), statusLine=$("#status");
+function route() {
+  const [section, detail, profileId]=location.hash.slice(1).split("/");
+  const name=["ask","care","evaluator"].includes(section)?section:"home";
+  $("#openExample").textContent=Object.values(state.appliances).some(p=>p.records.some(r=>r.id===exampleVisitId))?"View saved timeline":"Review service report";
+  closeInAppModal();
+  if(name==="care"){
+    state.activeScreen=["report","personal"].includes(detail)?detail:"centre";
+    if(detail==="history" && state.appliances[profileId]){
+      if(profileId!==state.selectedApplianceId){selection.clear();state.aiHistorySummary={};}
+      state.selectedApplianceId=profileId;state.activeScreen="history";
+    }
+    render();
+  }
+  document.querySelectorAll(".page").forEach(el => el.hidden = el.id !== name);
+  document.querySelectorAll("nav a").forEach(el => {
+    if (el.hash === "#"+name) el.setAttribute("aria-current","page"); else el.removeAttribute("aria-current");
+  });
+  document.title = ({ask:"Ask AI",care:"My Care",home:"Home",evaluator:"Evaluator tools"})[name]+" · Care Assistant";
+  window.scrollTo(0,0);
+}
+window.addEventListener("hashchange",route); route();
+function bubble(who,text) {
+  const block=node("div",""); block.className="bubble "+(who==="You"?"you":"advisor");
+  block.append(node("small",who),node("p",text)); $("#thread").append(block); return block;
+}
+function choices(options) {
+  $("#quick").replaceChildren();
+  for(const option of options) {
+    const btn=node("button",option); btn.type="button";
+    btn.onclick=()=>sendTurn(option);
+    $("#quick").append(btn);
+  }
+}
+function reset() {
+  $("#ask").classList.remove("context-chat");$("#contextBar").hidden=true;
+  $("#ask h1").textContent="Service Advisor";message.placeholder="Describe your request…";
+  careContext=null; session=null; pending=null; statusLine.textContent="";
+  $("#answer").hidden=true; $("#feedback").hidden=false; $("#retry").hidden=true;
+  $("#brief").close(); $("#copyStatus").textContent=""; $("#form").hidden=false; $("#summary").value=""; message.value="";
+  $("#thread").replaceChildren(); choices([]);
+  bubble("Service Advisor","What would you like help with? Tell me about the item and the work you have in mind.");
+}
+reset();
+function start(text,submit) {
+  if(busy)return;
+  reset(); location.hash="ask"; route();
+  if(submit) sendTurn(text); else {message.value=text; message.focus();}
+}
+$("#discover").onsubmit=e=>{e.preventDefault(); const text=$("#discovery").value.trim(); if(text) start(text,true);};
+const examples=window.workspace.examples;
+for(const [label,caption,image,color,index] of [
+  ["Repairs","Appliances and faults","repair","peach",1],["Cleaning","Surfaces and rooms","clean","",2],["Installation","Fittings and fixtures","install","purple",0]
+]) {
+  const btn=node("button",""); btn.className="service";
+  const mark=node("i",""); mark.className="round "+color; mark.append(icon(image));
+  const copy=node("span",""); copy.append(node("strong",label),node("small",caption));
+  btn.append(mark,copy,icon("chevron")); btn.onclick=()=>start(examples[index].request,false); $("#services").append(btn);
+}
+function resultCard(answer) {
+  const b=answer.brief;
+  $("#answerTitle").textContent=answer.cards[0].title; $("#category").textContent=b.category;
+  $("#reason").textContent=answer.cards[0].explanation; $("#fit").textContent=b.fit;
+  $("#scope").textContent=b.scope; $("#source").textContent=b.source;
+  $("#uncertainty").textContent=answer.uncertainty; $("#step").textContent=b.next_step;
+  renderBriefFields(b, answer.uncertainty);
+  $("#answer").hidden=false;
+}
+function renderBriefFields(brief, uncertainty) {
+
+  const groups = [
+    ["My request", brief.request],
+    ["Additional detail", brief.detail],
+    ["Possible category and limits", [brief.category, brief.fit, brief.source, uncertainty].join("\n")],
+    ["Next step", brief.next_step]
+  ];
+  setBrief(groups);
+}
+function setBrief(groups){
+  const fields=$("#briefFields");
+  fields.replaceChildren(node("legend","Choose the details to copy"));
+  for (const [title, text] of groups) {
+    const option = node("label","");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = true;
+    box.value = title + ": " + text;
+    option.append(box, node("span",title));
+    fields.append(option);
+  }
+  updateBrief();
+}
+function updateBrief() {
+  const selected = [...$("#briefFields").querySelectorAll("input:checked")];
+  $("#summary").value = selected.map(box => box.value).join("\n\n");
+  $("#copy").disabled = selected.length === 0;
+  $("#copyStatus").textContent = selected.length ? "" : "Choose at least one detail.";
+}
+$("#briefFields").onchange = updateBrief;
+$("#reviewBrief").onclick = () => {
+  updateBrief();
+  $("#brief").showModal();
+};
+$("#closeBrief").onclick = () => $("#brief").close();
+
+async function transmit(path,payload) {
+  if(busy)return;
+  busy=true; pending=null; $("#retry").hidden=true;
+  const controls=[...document.querySelectorAll("#ask button:enabled, #ask input:enabled, #message")];
+  controls.forEach(el=>el.disabled=true);
+  statusLine.textContent=path==="turn"?"Checking your request…":"Saving feedback…";
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+  try {
+    const r=await fetch(window.API_ORIGIN+"/api/"+path,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(payload),signal:controller.signal});
+    if(r.status===410){$("#form").hidden=true;$("#feedback").hidden=true;choices([]);statusLine.textContent="This conversation expired. Choose Start over.";return;}
+    if(!r.ok)throw Error(r.status===429?"Please wait a minute before retrying.":"Couldn’t reach the advisor. Try again.");
+    const data=await r.json();
+    if(path==="feedback"){
+      if(data.value!==payload.value)throw Error("Feedback could not be confirmed.");
+      $("#feedback").hidden=true;statusLine.textContent="Thank you. Feedback received.";return;
+    }
+    if(data.mode!=="mock" || !data.session || !data.answer)throw Error("Couldn’t read the reply. Try again.");
+    const a=data.answer; statusLine.textContent="";choices([]);message.value="";
+    session=data.session;
+    bubble("You",payload.message);
+    let latest;
+    if(a.kind==="follow_up" || a.kind==="insufficient"){
+      latest=bubble("Service Advisor",a.question);choices(a.choices||[]);message.placeholder="Add a detail…";
+    } else if(a.kind==="boundary"){
+      latest=bubble("Service Advisor",a.message);$("#form").hidden=true;
+    } else {
+      resultCard(a);latest=$("#answer");$("#form").hidden=true;
+    }
+    if(location.hash==="#ask")latest.scrollIntoView({block:"nearest"});
+  } catch(error){
+    pending={path,payload};statusLine.textContent=error.name==="AbortError"?"The reply timed out. Try again.":error.message;
+    $("#retry").hidden=false;
+  } finally {clearTimeout(timer);busy=false;controls.forEach(el=>el.disabled=false);}
+}
+function startCareChat(mode){
+  if(busy){showToast("Wait for the current reply first.");return;}
+  const history=mode==="history";
+  if(history && !selection.size)selection=new Set(state.appliances[state.selectedApplianceId].records.slice(0,20).map(r=>r.id));
+  const data=history?selectedHistory():{profile:"Personal care",records:[],preferences:state.personalCarePreferences.slice()};
+  if(history?!data.records.length:!data.preferences.length){showToast(history?"Select a visit to ask about.":"Save a preference first.");return;}
+  closeInAppModal();reset();careContext=data;location.hash="ask";route();
+  $("#thread").replaceChildren();
+  $("#ask").classList.add("context-chat");$("#ask h1").textContent="Care assistant";
+  const bar=$("#contextBar");bar.hidden=false;
+  const back=node("a",history?"Using saved history: "+data.profile+" ("+data.records.length+" visits)":"Using saved personal care preferences");
+  back.href=history?"#care/history/"+state.selectedApplianceId:"#care/personal";bar.replaceChildren(back);
+  message.placeholder=history?"Ask about your saved history…":"Ask about your preferences…";
+  const ac=history && /\b(ac|air condition)/i.test(data.profile);
+  choices(history?(ac?["The room is not cooling well again.","Should I book a gas refill?","When was my AC last serviced?"]:["Last selected visit","Warranty information","Recorded parts"]):["How can I communicate these preferences?"]);
+  message.focus();
+}
+window.addEventListener("care-change",()=>{if(careContext)reset();});
+async function sendCare(question){
+  const context=careContext;
+  busy=true;pending=null;$("#retry").hidden=true;statusLine.textContent="Checking your saved context…";
+  try{
+    const reply=await careRequest("assistant",{...context,question});
+    if(careContext!==context)return;
+    const answer=node("article","");answer.className="care-guidance";
+    const concern=node("blockquote","");concern.append(node("small","Customer"),node("p",question));answer.append(concern);
+    for(const [label,text] of [["Relevant context",reply.relevantContext],["Suggested next step",reply.suggestedNextStep],["What is uncertain",reply.safeguardNote]]){
+      const section=node("section","");section.append(node("small",label),node("p",text));answer.append(section);
+    }
+    $("#thread").append(answer);
+    const review=node("button","Review service brief");review.className="light";
+    review.onclick=()=>{
+      setBrief([["Current concern",question],...context.records.map(r=>[r.date||"Date unknown",r.source+" · "+r.work+" · "+r.parts+" · "+r.warranty]),...(context.preferences||[]).map(p=>["Preference",p]),["Next step",reply.suggestedNextStep]]);
+      $("#brief").showModal();
+    };
+    answer.append(review);message.value="";statusLine.textContent="";
+    answer.scrollIntoView({block:"nearest"});
+  }catch(error){
+    if(careContext===context){pending={path:"care",question};statusLine.textContent=error.message;$("#retry").hidden=false;}
+  }finally{busy=false;}
+}
+function sendTurn(text){if(!text.trim()||busy)return;message.value=text;if(careContext){sendCare(text.trim());return;}transmit("turn",{message:text.trim(),session});}
+$("#form").onsubmit=e=>{e.preventDefault();sendTurn(message.value);};
+message.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("#form").requestSubmit();}};
+message.oninput=()=>{if(pending?.path==="turn"){pending=null;$("#retry").hidden=true;statusLine.textContent="";}};
+$("#retry").onclick=()=>{if(pending?.path==="care")sendCare(pending.question);else if(pending)transmit(pending.path,pending.payload);};
+$("#reset").onclick=()=>{reset();message.placeholder="Describe your request…";message.focus();};
+$("#copy").onclick=async()=>{try{await navigator.clipboard.writeText($("#summary").value);$("#copyStatus").textContent="Service brief copied.";}
+catch{$("#summary").focus();$("#summary").select();$("#copyStatus").textContent="Summary selected. Use your device’s Copy command.";}};
+document.querySelectorAll("[data-vote]").forEach(btn=>btn.onclick=()=>transmit("feedback",{session,value:btn.dataset.vote}));
+

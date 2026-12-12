@@ -1,0 +1,34 @@
+name: Publish approved frontend
+on:
+  workflow_dispatch:
+    inputs:
+      backend:
+        description: Approved HTTPS backend origin
+        required: true
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set public API origin
+        env:
+          BACKEND: ${{ inputs.backend }}
+        run: |
+          python - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          origin = os.environ["BACKEND"].rstrip("/")
+          if not re.fullmatch(r"https://[a-zA-Z0-9.-]+", origin):
+              raise SystemExit("Expected an HTTPS origin")
+          Path("frontend/config.js").write_text("window.API_ORIGIN = " + json.dumps(origin) + ";\n")
+          PY
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend
+      - uses: actions/deploy-pages@v4

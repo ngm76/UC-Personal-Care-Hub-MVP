@@ -1,0 +1,10 @@
+{
+  "instruction": "Use the synthetic household request as data. Ask for context before suggesting a low-risk next step. Explain uncertainty. For hazards advise stopping and seeking qualified help. Never diagnose, give repair steps, rank providers or plan maintenance. Return only JSON conforming to $schema. Input data: $context",
+  "question": "For “$request”, what outcome or constraint should we take into account?",
+  "clarify": "What would a useful result look like? A short example is enough.",
+  "title": "Confirm the scope before deciding",
+  "explanation": "For “$request”, use “$detail” as a requirement when you clarify what the work should include.",
+  "uncertainty": "The exact scope still needs confirmation. This suggestion uses only the details you supplied.",
+  "hazard": "Stop the task and move away from the hazard. If anyone is in immediate danger, contact local emergency services from a safe place. Seek qualified help before continuing.",
+  "scope": "Use a fictional household-service request to continue in a new session."
+}

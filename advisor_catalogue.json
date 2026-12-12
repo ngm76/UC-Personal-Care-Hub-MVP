@@ -1,0 +1,119 @@
+[
+  {
+    "id": "curtain-install",
+    "topic": "Curtain installation",
+    "title": "Standard curtain installation",
+    "source": "Listing title reported in the project brief; scope has not been independently verified.",
+    "scope": "The project brief mentions a standard curtain installation listing. It supplies no mounting, hardware or surface specifications.",
+    "objects": [
+      "curtain",
+      "curtains",
+      "curtain rod",
+      "curtain track"
+    ],
+    "actions": [
+      "install",
+      "installed",
+      "installing",
+      "installation",
+      "mount",
+      "mounting",
+      "hang",
+      "hanging",
+      "fit",
+      "fitted",
+      "mounted"
+    ],
+    "question": "Where should the hardware attach (wall or ceiling), and is it a rod or a track?",
+    "alternate": "What hardware do you already have, and what surface will it attach to?",
+    "next": "Ask whether the exact mounting surface and hardware are included before choosing a service.",
+    "answers": [
+      "Ceiling-mounted track",
+      "Wall-mounted rod",
+      "Not sure"
+    ],
+    "answers_alt": [
+      "Track and brackets; concrete ceiling",
+      "Rod and brackets; plaster wall",
+      "Not sure"
+    ]
+  },
+  {
+    "id": "washer-assessment",
+    "topic": "Appliance repair",
+    "title": "Washing machine assessment",
+    "source": "Fictional catalogue fixture A1. For testing only.",
+    "scope": "The example entry covers assessment of a washing machine fault. Repair work and replacement parts are outside its stated scope.",
+    "objects": [
+      "washing machine",
+      "washer"
+    ],
+    "actions": [
+      "repair",
+      "repaired",
+      "repairing",
+      "fault",
+      "broken",
+      "fix",
+      "leak",
+      "drain",
+      "spin",
+      "assessment",
+      "inspect",
+      "noise",
+      "noisy",
+      "rattles",
+      "rattling",
+      "spins",
+      "spinning"
+    ],
+    "question": "What type of washing machine is it, and what happens during normal use?",
+    "alternate": "What would you like assessed, and do you have any access constraints?",
+    "next": "Confirm whether the appliance and the reported issue are covered by an assessment before arranging any work.",
+    "answers": [
+      "Front-load washer; stops on spin",
+      "Top-load washer; does not drain",
+      "Not sure"
+    ],
+    "answers_alt": [
+      "Assessment only",
+      "I need the fault checked first",
+      "Not sure"
+    ]
+  },
+  {
+    "id": "floor-clean",
+    "topic": "Cleaning",
+    "title": "Hard-floor surface cleaning",
+    "source": "Fictional catalogue fixture C1. For testing only.",
+    "scope": "The example entry covers routine cleaning of accessible hard floors only. It gives no scope for upholstery or specialist stain removal.",
+    "objects": [
+      "floor",
+      "floors",
+      "room",
+      "rooms",
+      "kitchen",
+      "bathroom"
+    ],
+    "actions": [
+      "clean",
+      "cleaned",
+      "cleaning",
+      "mop",
+      "mopping"
+    ],
+    "question": "Which surfaces need cleaning, and is this routine cleaning or a particular stain?",
+    "alternate": "Are there access limits or any surfaces you want left untouched?",
+    "next": "Compare the surface and requested work with the service description before deciding whether you need it.",
+    "answers": [
+      "Routine hard floors",
+      "Stain on upholstery",
+      "Not sure"
+    ],
+    "answers_alt": [
+      "Clear access to the floor",
+      "Leave upholstery untouched",
+      "Not sure"
+    ]
+  }
+]

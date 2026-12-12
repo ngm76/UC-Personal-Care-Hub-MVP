@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+.env
+.env.*
+*.log
+
+# Local secrets and private research material
+.streamlit/secrets.toml
+private_data/
+*.pem
+*.key
+*.pfx
+
+# Generated browser review captures
+/review/**/*.png
