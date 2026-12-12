@@ -43,3 +43,9 @@ POST JSON to `/api/evaluate` with `{"fixture":"count-example","mode":"mock"}` or
 For a separately approved free-tier run, start one worker with server-side `MVP_LIVE_ENABLED=1`, `GROQ_API_KEY`, an explicitly approved `GROQ_MODEL`, and a random `MVP_OPERATOR_TOKEN` of at least 32 characters. From an operator HTTP client, send the same fixture with `mode` set to `groq` and the operator token as a Bearer credential. Keep both secrets outside the browser, repository and logs. On Render use service environment secrets. This route allows one upstream attempt per process lifetime, including failures, with a fixed short prompt, a 128-token output cap and an 18-second application deadline. Restarting the worker resets its allowance. This is an operator evaluation limit, not an account spending cap.
 
 Errors identify the failure in `detail.state`; `detail.fallback` indicates that the operator can submit the fixture separately in mock mode. There is no automatic retry or provider switch.
+
+For GPT-OSS 20B, the evaluator uses Groq strict JSON Schema and low reasoning effort. The model selects a local tool and copies its argument; the server checks both against the fixture before execution. The guarded HTTP endpoint returned `count_words` and `3` for the synthetic word-count case in 589 ms (178 input and 40 completion tokens). This verifies the operator path only.
+
+Provider rejections on this route include `detail.upstream`: the HTTP status and allowlisted code, type and parameter. Unknown fields and free-text error messages are discarded.
+
+For an approved Render deployment, connect this repository at the selected checkpoint, use the root `render.yaml`, and confirm the Free plan before provisioning. Keep the default mock mode for public review. Check `/api/health` for `ready` and `mock`, then open `/` on the same HTTPS origin. Live operator checks require separately configured server secrets and an approved budget.

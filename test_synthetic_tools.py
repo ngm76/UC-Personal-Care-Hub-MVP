@@ -43,7 +43,8 @@ class ToolExecutionTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(HTTPException) as error:
             await self.post(**args)
         self.assertEqual(error.exception.status_code, status)
-        self.assertEqual(error.exception.detail, {"state": state, "fallback": "mock_available"})
+        self.assertEqual(error.exception.detail["state"], state)
+        self.assertEqual(error.exception.detail["fallback"], "mock_available")
 
     async def test_transport_selection_and_one_attempt_under_concurrency(self):
         self.reply('{"tool":"uppercase","text":"silver leaf"}')
@@ -92,3 +93,36 @@ class ToolExecutionTests(unittest.IsolatedAsyncioTestCase):
                 offline = await self.post(mode="mock")
                 self.assertEqual((offline.mode, offline.result), ("mock",3))
                 self.assertEqual(self.http.request.call_count, before + 1)
+
+    async def test_verified_model_contract(self):
+        with patch.dict("os.environ", {"GROQ_MODEL": "openai/gpt-oss-20b"}):
+            self.reply('{"tool":"count_words","text":"amber blue green"}')
+            self.assertEqual((await self.post()).result, 3)
+        body = json.loads(self.http.request.call_args.kwargs["body"])
+        fmt = body["response_format"]
+        self.assertEqual(fmt["type"], "json_schema")
+        self.assertTrue(fmt["json_schema"]["strict"])
+        schema = fmt["json_schema"]["schema"]
+        self.assertEqual(set(schema["required"]), {"tool", "text"})
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(body["reasoning_effort"], "low")
+
+    async def test_only_allowlisted_error_details_escape(self):
+        self.response.status = 400
+        for body, expected in [
+            (json.dumps({"error":{"code":"json_validate_failed","type":"invalid_request_error",
+                                  "param":"SECRET-CANARY","message":"SECRET-CANARY",
+                                  "failed_generation":"SECRET-CANARY"}}).encode(), "json_validate_failed"),
+            (b"SECRET-CANARY", "unknown"),
+            (b"{" * 4096, "unknown"),
+        ]:
+            server.app.state.live_reserved = False
+            self.response.read.return_value = body
+            with self.assertRaises(HTTPException) as err:
+                await self.post()
+            detail = err.exception.detail
+            self.assertEqual(detail["upstream"]["code"], expected)
+            self.assertEqual(detail["upstream"]["param"], "unknown")
+            self.assertEqual(detail["upstream"]["status"], 400)
+            self.assertNotIn("CANARY", json.dumps(detail))
+            self.response.read.assert_called_with(4096)

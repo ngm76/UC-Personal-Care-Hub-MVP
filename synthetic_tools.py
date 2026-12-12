@@ -47,7 +47,14 @@ def evaluate(request: Evaluation, model: str = "") -> ToolResult:
             'with keys "tool" and "text". Copy the input text exactly. Task: '
             + json.dumps({"instruction": instruction, "input": text})
         )
-        raw, _ = completion("groq", model, prompt, 128)
+        options = {}
+        if model == "openai/gpt-oss-20b":
+            # Use the supported strict schema subset. Length and fixture equality
+            # remain independently enforced by the local validator.
+            schema = ToolCall.model_json_schema()
+            schema["properties"]["text"] = {"type": "string"}
+            options["schema"] = schema
+        raw, _ = completion("groq", model, prompt, 128, **options)
         call = ToolCall.model_validate_json(raw)
     if call.tool != expected_tool or call.text != text:
         raise ValueError("Tool call does not match the synthetic task.")

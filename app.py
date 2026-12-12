@@ -132,9 +132,10 @@ async def evaluate_fixture(request: Request):
     except TimeoutError:
         raise evaluation_error(504, "provider_timeout") from None
     except ProviderHTTPError as exc:
-        if exc.status == 429:
-            raise evaluation_error(429, "provider_rate_limited") from None
-        raise evaluation_error(503, "provider_unavailable") from None
+        status, reason = (429, "provider_rate_limited") if exc.status == 429 else (503, "provider_unavailable")
+        error = evaluation_error(status, reason)
+        error.detail["upstream"] = exc.diagnostic
+        raise error from None
     except (OSError, RuntimeError):
         raise evaluation_error(503, "provider_unavailable") from None
     except (ValueError, TypeError):
