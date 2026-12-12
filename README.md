@@ -1,6 +1,6 @@
 # UC Personal Care Hub
 
-A mobile-first, independent educational prototype for continuity across appliance services. The live experience covers washing machines and water purifiers. Reports, catalogue entries and warranty terms are illustrative. No UC account, booking, payment or notification service is connected.
+A mobile-first, independent educational prototype for continuity across appliance services. The bounded service catalogue covers six families with 15 representative options. Live Groq execution is limited to typed intent flags and allowlisted tools; broader model performance is not established by offline tests. Reports, catalogue entries and warranty terms are illustrative. No UC account, booking, payment or notification service is connected.
 
 ## Run locally
 
@@ -18,7 +18,7 @@ Open http://127.0.0.1:8000. Offline mode requires no keys. To enable customer li
 
 1. On Home, open the completed washer report and choose **Confirm and save report**. The timeline preserves one record per saved demo visit.
 2. Add an external service record, choosing the same appliance label; supply only non-sensitive facts. In My Care, set or clear a voluntary reminder, tentative visit or demo professional preference. In Profile, edit service preferences or export/delete local data.
-3. In Ask AI, enter “My washing machine is making noise again after a recent repair.” Answer “Bearing” to compare the current component with the demo visit and its documented expiry.
+3. In Ask AI, enter “My washing machine is making noise again after a recent repair.” Select the saved washing machine subject, then answer “Bearing” to compare the current component with the demo visit and its documented expiry.
 4. Start over and enter “Install a new water purifier.” The catalogue result should use no washer history. A fresh browser or browser profile can exercise a separate household.
 
 The customer controls browser-local records, which persist only at this origin. Anyone with access to the same browser profile can see them. No account, database or cross-device synchronisation. The server holds no continuity conversation or household record store. The provider receives enumerated issue signals and a matching-visit count; supporting work descriptions are displayed locally. Other legacy service examples explicitly use offline catalogue logic.
@@ -40,3 +40,7 @@ Connect a GitHub repository containing this checkpoint to Render. Select **New �
 The continuity route caps all requests at 50/minute and live requests at 6/minute, 60 per rolling day per process, two concurrent calls, 128 output tokens per call and an 18-second deadline. These in-memory limits reset on restart and are not a billing cap. Free-tier exhaustion must be handled without a paid fallback. Public evaluators use the service’s credential; they do not enter API keys.
 
 The separate P03 operator endpoint `/api/evaluate` retains its one-attempt-per-worker guard, operator token and `MVP_LIVE_ENABLED` switch. It stays disabled on Render. The fixed synthetic probe in `probe.py` is independent of the public customer route. The original connectivity check remains at `/check.html`.
+
+## Six-family live evaluation
+
+Use a locally configured server-side Groq key and confirm free-tier access first. Set HUB_LIVE_ENABLED=1, HUB_VERIFY_LIVE=1 and HUB_VERIFY_FAMILIES=1 before running node verify.mjs. This separate synthetic run exercises six live turns and one deterministic hazard bypass. It does not execute the four-turn legacy live journey in the same process. Save the terminal output and screenshots locally; never share the API key. A successful bounded decision does not demonstrate unrestricted model language understanding: the browser extracts signals and the backend constrains tool selection.

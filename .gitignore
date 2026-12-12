@@ -13,3 +13,6 @@ private_data/
 
 # Generated browser review captures
 /review/**/*.png
+
+/verification-screenshots/
+/verification-logs/

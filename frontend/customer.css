@@ -64,3 +64,13 @@ body{background:#fbfafc;min-height:100dvh}
 .hub-row{display:flex;width:100%;align-items:center;justify-content:space-between;text-align:left;font-size:15px}.hub-row small{display:block;color:#635c6b;font-size:12px;margin-top:3px}.hub-empty,.hub-report>p{color:#655e69;font-size:14px}
 #homeSaved h2,.page>h2{font-size:20px;letter-spacing:-.04em;margin:25px 0 10px}.hub-report{padding:18px}.hub-report>a{font-size:13px;color:#664c82}.hub-report>.hub-kicker{margin-top:20px}.hub-report label,.hub-choice{display:block;margin:12px 0;font-size:14px}.hub-report input[type=date]{display:block;width:100%;border:1px solid var(--line);border-radius:9px;padding:10px}
 .hub-report button,.hub-card button{min-height:42px}.report-spec{margin:10px 0;display:grid;gap:10px}.report-spec dt{font-size:11px;color:#6e6478;font-weight:650}.report-spec dd{margin:1px 0;font-size:14px}.hub-answer{overflow-wrap:anywhere}.hub-answer section{margin:10px 0}#profile h1{font-size:31px;letter-spacing:-.045em}
+
+#familyServices{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:14px}
+.family-tile{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:9px;background:#fff;border:1px solid var(--line);border-radius:15px;padding:13px;min-height:108px;color:#211e26}
+.family-tile strong{display:block;font-size:14px;line-height:1.3;letter-spacing:-.015em}
+.family-tile:hover,.family-tile:focus-visible{border-color:#795c9a}
+#familyBody{display:grid;gap:10px;margin:14px 0}
+#familyBody p{font-size:14px;line-height:1.5;margin:0;color:#57505f}
+#familyBody button{margin:0;width:100%;text-align:center;justify-content:center;white-space:normal}
+#familyBody a{font-size:12px;color:#654482;overflow-wrap:anywhere}
+#familyBody select{display:block;width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;background:#fff}

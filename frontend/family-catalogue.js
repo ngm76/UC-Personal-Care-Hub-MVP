@@ -94,13 +94,28 @@ function familyCompletion(booking){
     familyButton("Review digital report",()=>familyReport(booking)));
   familyModal("Visit completed · demo",body);
 }
+function familyReportFields(option,installation){
+  const unknown="Not documented in this demonstration.";
+  const common={"Service performed":option.title};
+  if(installation)return {...common,"Visit stage":"Installation scope enquiry only","Completed installation":"Not confirmed","Materials":unknown};
+  if(option.kind==="personal")return {...common,"Service preference":unknown,"After-care instructions":unknown};
+  if(option.id==="cleaning")return {...common,"Areas cleaned":"Agreed rooms (fictional); exact areas unknown","Surfaces and exclusions":unknown};
+  if(option.id==="pest")return {...common,"Treatment area":"Kitchen and bathroom (fictional)","Provider precautions":unknown,"Follow-up window":unknown};
+  if(option.kind==="project")return {...common,"Project stage":"Consultation only","Materials applied":"No application recorded","Provider terms":unknown};
+  if(option.kind==="space")return {...common,"Fixture or area":unknown,"Work scope":option.scope,"Materials":unknown};
+  return {...common,"Asset and model":unknown,"Reported issue":unknown,"Parts and replacement reason":unknown};
+}
 function familyReport(booking){
   if(booking.stage!=="completed")return;
   const option=booking.option,body=document.createElement("div");
   const saved=Object.values(state.appliances).find(p=>p.records.some(r=>r.id===booking.id));
   const work=booking.installation?"Installation enquiry assessed in the demonstration; completed installation not documented.":option.work;
+  const fields=familyReportFields(option,booking.installation);
+  const details=document.createElement("dl");details.className="report-spec";
+  Object.entries(fields).forEach(([key,value])=>{const item=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=key;dd.textContent=value;item.append(dt,dd);details.append(item);});
   body.append(familyParagraph("Demo visit · "+booking.date),familyParagraph(work),
     familyParagraph("No documented maintenance interval."),familyParagraph("No actual UC transaction or retention event."));
+  body.append(details);
   if(option.kind!=="personal")body.append(familyParagraph("Coverage and materials not documented."));
   if(saved){body.append(familyButton("View saved history",()=>navigateTo("history",saved.id)));}
   else {
@@ -119,7 +134,7 @@ function familyReport(booking){
         let p=data.appliances[select.value];
         if(select.value && (!p||p.category!==option.id))throw Error("Invalid subject");
         if(!p){const id=crypto.randomUUID();p={id,name:option.title+" · "+booking.id.slice(0,8),category:option.id,kind:option.kind,records:[]};data.appliances[id]=p;}
-        profileId=p.id;p.records.push({id:booking.id,date:booking.date,source:"Simulated report",workPerformed:work,partsRecorded:"Not documented.",warrantyFlag:"Not documented.",notes:"Fictional visit. No scheduled interval documented.",details:{category:option.title,reference:"Demo professional "+booking.id.slice(0,8),guidance:"No documented interval."},catalogueId:option.id});
+        profileId=p.id;p.records.push({id:booking.id,date:booking.date,source:"Simulated report",workPerformed:work,partsRecorded:"Not documented.",warrantyFlag:"Not documented.",notes:"Fictional visit. No scheduled interval documented.",details:{category:option.title,reference:"Demo professional "+booking.id.slice(0,8),guidance:"No documented interval.",fields},catalogueId:option.id});
       })){showToast("Demo report saved.");navigateTo("history",profileId);}
     }),familyButton("Leave without saving",()=>closeInAppModal()));
   }
@@ -130,8 +145,11 @@ document.addEventListener("DOMContentLoaded",async()=>{
   root.textContent="Loading service catalogue…";
   try{
     await loadFamilyOptions();root.replaceChildren();
-    [...new Set(familyOptions.map(x=>x.family))].forEach(name=>{
-      const btn=familyButton(name,()=>familyGroup(name));btn.className="hub-row";root.append(btn);
+    const visual=["repair","clean","person","person","install","layers"];
+    [...new Set(familyOptions.map(x=>x.family))].forEach((name,i)=>{
+      const btn=familyButton(name,()=>familyGroup(name));btn.className="family-tile";
+      const mark=node("i","");mark.className="round purple";mark.append(icon(visual[i]));
+      btn.replaceChildren(mark,node("strong",name));root.append(btn);
     });
   }catch{root.textContent="Service catalogue unavailable. Reload the page to retry.";}
 });

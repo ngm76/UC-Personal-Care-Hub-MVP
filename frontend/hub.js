@@ -24,7 +24,7 @@ function openWasherReport(){location.hash="care/washer-report";}
 function reportDetails(r){
   return '<dl class="report-spec">'+Object.entries({"Category":r.details.category,"Reported issue":r.details.issue,
     "Professional finding":r.details.finding,"Reason for replacement":r.details.reason,"Professional reference":r.details.reference,
-    "Care guidance":r.details.guidance}).filter(([k,v])=>v).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+escapeHtml(v)+'</dd></div>').join("")+'</dl>';
+    "Care guidance":r.details.guidance,...(r.details.fields||{})}).filter(([k,v])=>v).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+escapeHtml(v)+'</dd></div>').join("")+'</dl>';
 }
 function washerReportView(){
   const saved=Object.values(state.appliances).find(p=>p.records.some(v=>v.id===washerVisit.id));
