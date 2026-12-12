@@ -14,7 +14,10 @@ function categoryOf(name){
   if(/dishwasher/i.test(name))return "other";
   if(/wash(er|ing machine)|laundry/i.test(name))return "washer";
   if(/purifier|reverse osmosis|\bro\b/i.test(name))return "purifier";
-  if(/oven|fridge|dryer|another appliance|dishwasher|air condition|\bac\b|painting|plumb/i.test(name))return "other";
+  const matches=familyMatches(name);
+  if(matches.length===1)return matches[0];
+  if(matches.length>1)return "unknown";
+  if(/oven|fridge|dryer|another appliance|dishwasher/i.test(name))return "other";
   return "unknown";
 }
 function openWasherReport(){location.hash="care/washer-report";}
@@ -72,7 +75,7 @@ function editAppliance(id=null){
 }
 function editHubPlan(id){
   const p=state.appliances[id];if(!p)return;
-  const pro=p.records.find(r=>r.id===washerVisit.id)?.details?.reference;
+  const pro=p.records.find(r=>r.details?.reference)?.details?.reference;
   openInAppModal('<form id="hubPlanForm" class="hub-report"><h2>'+escapeHtml(p.name)+'</h2><p>Choose dates for yourself. These plans do not reserve a visit or send a notification.</p><label>Reminder date<input type="date" id="hubReminder" value="'+escapeHtml(p.reminder||"")+'"></label><label>Tentative service date<input type="date" id="hubPlanDate" value="'+escapeHtml(p.planDate||"")+'"></label>'+
     (pro?'<label><input type="checkbox" id="hubPro" '+(p.preferredPro?'checked':'')+'> Prefer '+escapeHtml(pro)+' for a future visit</label>':'')+
     '<button class="primary">Save plan</button><button type="button" id="clearHubPlan">Clear plan</button><button type="button" onclick="closeInAppModal()">Close</button></form>');
@@ -97,6 +100,8 @@ function renderHubOverview(){
 }
 function interpretHub(text,prior){
   const found=categoryOf(text),category=found==="unknown"?prior?.category||"unknown":found;
+  const detected=familyMatches(text);
+  if(detected.length>1)return {category:"unknown",signals:["unclear"],component:"unknown"};
   const rules={hazard:/smoke|sparks?|burning smell|electric shock|exposed wir|live wir|smell of gas|bypass|rewire|open.*motor/i,
     resolved:/working (normally|fine)|no (longer|issue)|has stopped|resolved|no noise/i,installation:/install|new connection/i,
     noise:/noise|grind|rattl|loud|noisy/i,spin:/spin cycle|only during spin/i,low_flow:/low flow|slow flow|slow.*water|trickl/i,
@@ -104,6 +109,8 @@ function interpretHub(text,prior){
     recurrence:/again|recurr|recur|recent.*repair|repair.*recent|came back|returned/i,history:/history|last.*visit|last.*service|recorded parts/i,
     maintenance:/maintenance|remind|care guidance/i,preferences:/preference|preferred time/i};
   let signals=Object.keys(rules).filter(k=>rules[k].test(text));
+  if(detected.length===1 && explicitFamilyRequest(category,text))signals.push("service_request");
+  if(category==="carpenter" && !/wall.*shelf|shelf.*wall/i.test(text))signals.push("scope_unknown");
   if(/not working (normally|fine)|not resolved|still (noisy|leaking)|stopped working/i.test(text)){
     signals=signals.filter(v=>v!=="resolved");if(!signals.includes("failure"))signals.push("failure");
   }
@@ -117,8 +124,9 @@ function interpretHub(text,prior){
 async function sendHubTurn(text){
   if(busy)return;
   const request=interpretHub(text,hubConversation),profiles=Object.values(state.appliances).filter(p=>(p.category||categoryOf(p.name))===request.category);
-  const active=profiles.find(p=>p.id===hubConversation?.profile)||(profiles.length===1?profiles[0]:null);
-  if(profiles.length>1 && !active){
+  const legacy=["washer","purifier"].includes(request.category);
+  const active=profiles.find(p=>p.id===hubConversation?.profile)||(legacy&&profiles.length===1?profiles[0]:null);
+  if(profiles.length>1 && !active && (legacy || request.signals.some(s=>["history","coverage","recurrence","maintenance"].includes(s)))){
     bubble("Care assistant","Which saved appliance do you mean?");choices([]);
     for(const p of profiles){const b=node("button",p.name);b.onclick=()=>{hubConversation={...request,profile:p.id};sendHubTurn(text);};$id("quick").append(b);}return;
   }
@@ -128,7 +136,7 @@ async function sendHubTurn(text){
     covered:["bearing","filter","pump","motor"].includes(r.covered)?r.covered:"unknown",
     source:r.source==="External customer record"?"external":r.source==="Customer-edited report"?"edited":"demo",
     guidance:r.details?.guidance?.startsWith("Monitor")?"monitor":"unknown"}));
-  const pref=state.personalCarePreferences.find(v=>["Morning","Afternoon","Explain options first","Fragrance-free products"].includes(v));
+  const pref=legacy?state.personalCarePreferences.find(v=>["Morning","Afternoon","Explain options first"].includes(v)):undefined;
   busy=true;const generation=hubVersion;
   pending=null;$id("retry").hidden=true;$id("status").textContent="Checking your care context…";$id("send").disabled=true;
   try{
@@ -142,7 +150,12 @@ async function sendHubTurn(text){
     const supporting=records.filter(r=>a.evidence.includes(r.id));
     supporting.forEach(r=>card.append(node("p",r.date+" · "+r.source+" · "+r.workPerformed)));
     const brief=node("button","Review service brief");brief.className="light";brief.onclick=()=>{setBrief([["Request",text],["Next step",a.message],...supporting.map(r=>[r.date||"Undated visit",r.source+" · "+r.workPerformed])]);$id("brief").showModal();};
-    card.append(brief);$id("thread").append(card);choices(a.choices);message.value="";statusLine.textContent="";card.scrollIntoView({block:"nearest"});
-  }catch(err){if(generation===hubVersion){pending={path:"hub",question:text};statusLine.textContent=err.message;$id("retry").hidden=false;}}
+    card.append(brief);
+    if(a.outcome==="Possible service option"){
+      const preview=node("button","Review demonstration service");preview.className="primary";
+      preview.onclick=()=>openFamilyOption(request.category,request.signals.includes("installation"));card.append(preview);
+    }
+    $id("thread").append(card);choices(a.choices);message.value="";statusLine.textContent="";card.scrollIntoView({block:"nearest"});
+  }catch(err){if(generation===hubVersion){pending={path:"hub",question:text};statusLine.textContent=err.message+" You can also browse services from Home.";$id("retry").hidden=false;}}
   finally{busy=false;$id("send").disabled=false;}
 }

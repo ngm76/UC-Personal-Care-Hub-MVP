@@ -68,7 +68,7 @@ function reset() {
   $("#answer").hidden=true; $("#feedback").hidden=false; $("#retry").hidden=true;
   $("#brief").close(); $("#copyStatus").textContent=""; $("#form").hidden=false; $("#summary").value=""; message.value="";
   $("#thread").replaceChildren(); choices([]);
-  bubble("Service Advisor","What do you need help with? I can use saved washing machine or water purifier visits to check care options.");
+  bubble("Service Advisor","What care service do you need? Browse home services, personal care or improvement, or describe a specific task.");
 }
 reset();
 function start(text,submit) {
@@ -171,11 +171,13 @@ function startCareChat(mode){
   if(busy){showToast("Wait for the current reply first.");return;}
   const history=mode==="history";
   if(history && !selection.size)selection=new Set(state.appliances[state.selectedApplianceId].records.slice(0,20).map(r=>r.id));
-  if(history && ["washer","purifier"].includes((state.appliances[state.selectedApplianceId].category||categoryOf(state.appliances[state.selectedApplianceId].name)))){
+  if(history && familyCategorySupported(state.appliances[state.selectedApplianceId].category||categoryOf(state.appliances[state.selectedApplianceId].name))){
     const id=state.selectedApplianceId, ids=[...selection];
     closeInAppModal();reset();location.hash="ask";route();
     hubConversation={category:state.appliances[id].category||categoryOf(state.appliances[id].name),profile:id,ids,signals:[],component:"unknown"};
     $("#thread").replaceChildren();bubble("Care assistant","Using the selected visits for "+state.appliances[id].name+". What would you like to check?");
+    const bar=$("#contextBar");bar.hidden=false;bar.replaceChildren(node("span","Using selected history · "+state.appliances[id].name));
+    const remove=node("button","Remove history");remove.onclick=()=>reset();bar.append(remove);
     choices(["Warranty information","Last selected visit","Care guidance"]);return;
   }
   const data=history?selectedHistory():{profile:"Personal care",records:[],preferences:state.personalCarePreferences.slice()};

@@ -1,0 +1,137 @@
+// Source-labelled catalogue, local demo booking state and opt-in report saving.
+const familyPatterns={
+  ac:/\bac\b|air.?condition|not cooling/i,
+  cleaning:/deep clean|home clean|apartment clean|bathroom clean|clean (my|the) (home|house|bathroom|flat)/i,
+  pest:/pest|cockroach|termites|bed bugs/i,
+  women_grooming:/threading|women.s salon|eyebrow/i,
+  women_spa:/women.s spa|massage for women|women.s massage/i,
+  men_grooming:/haircut|hair cut|men.s salon|beard trim/i,
+  men_massage:/massage for men|men.s massage|male massage|sublime swedish/i,
+  electrician:/electrician|switchboard|electrical|ceiling fan/i,
+  plumber:/plumb|tap leak|leaking tap|blocked drain|faucet/i,
+  carpenter:/carpenter|wall shelf|shelf installation/i,
+  painting:/paint(ing)?|repaint/i,
+  waterproofing:/waterproof|wall seepage|damp wall/i,
+  wall_panels:/wall panels?|statement wall/i
+};
+function familyMatches(text){
+  const matches=Object.entries(familyPatterns).filter(([id,p])=>p.test(text)).map(([id])=>id);
+  if(/wash(er|ing machine)|laundry/i.test(text))matches.push("washer");
+  if(/purifier|reverse osmosis|\bro\b/i.test(text))matches.push("purifier");
+  return matches;
+}
+function familyCategorySupported(id){return ["washer","purifier",...Object.keys(familyPatterns)].includes(id);}
+function explicitFamilyRequest(category,text){
+  const tests={
+    ac:/\brepair\b|not cooling|stopped cooling|not working|fault/i,
+    cleaning:/deep clean|home clean|apartment clean|clean (my|the) (home|house|flat)/i,
+    pest:/pest control|cockroach|bed bugs/i,
+    women_grooming:/threading|eyebrow/i,
+    women_spa:/massage|relaxation/i,
+    men_grooming:/haircut|hair cut/i,
+    men_massage:/massage/i,
+    electrician:/consultation|repair|fix|switchboard|ceiling fan/i,
+    plumber:/consultation|repair|fix|leak|blocked drain/i,
+    carpenter:/wall.*shelf|shelf.*wall/i,
+    painting:/paint|repaint/i, waterproofing:/waterproof|wall seepage|damp wall/i,wall_panels:/wall panels?|statement wall/i
+  };
+  return !!tests[category]?.test(text) && !/not sure|unsure|which service|medical|injury|pregnan|allergy|diagnos|pain relief/i.test(text);
+}
+let familyOptions=[], familyBooking=null;
+async function loadFamilyOptions(){
+  const response=await fetch("./family-catalogue.json");
+  if(!response.ok)throw Error("Catalogue is unavailable.");
+  familyOptions=await response.json();return familyOptions;
+}
+function familyModal(title,body){
+  openInAppModal('<article class="hub-report"><p class="hub-kicker">Independent educational prototype</p><h2>'+escapeHtml(title)+'</h2><div id="familyBody"></div><button type="button" class="light" onclick="closeInAppModal()">Close</button></article>');
+  $id("familyBody").append(body);
+}
+function familyButton(label,fn){
+  const btn=document.createElement("button");btn.type="button";btn.className="primary";btn.textContent=label;btn.onclick=fn;return btn;
+}
+function familyParagraph(text){const p=document.createElement("p");p.textContent=text;return p;}
+function familyGroup(name){
+  const body=document.createElement("div");
+  familyOptions.filter(x=>x.family===name).forEach(option=>{const button=familyButton(option.title,()=>openFamilyOption(option.id));button.className="hub-row";body.append(button);});
+  familyModal(name,body);
+}
+async function openFamilyOption(id,installation=false){
+  try{if(!familyOptions.length)await loadFamilyOptions();}catch{showToast("Catalogue unavailable. Try again.");return;}
+  const option=familyOptions.find(x=>x.id===id);if(!option){showToast("No matching reference option.");return;}
+  const body=document.createElement("div"),source=document.createElement("a");
+  source.href=option.url;source.target="_blank";source.rel="noopener noreferrer";source.textContent="UC listing reference · "+option.city+" · checked "+option.checked;
+  body.append(familyParagraph(option.scope),familyParagraph(option.scope_basis),source,
+    familyParagraph("No actual booking, payment or professional allocation will occur."),
+    familyButton("Preview demonstration booking",()=>familyPreview(option,installation)),
+    familyButton("Back to service family",()=>familyGroup(option.family)));
+  familyModal(option.title,body);
+}
+function familyPreview(option,installation){
+  const body=document.createElement("div");
+  body.append(familyParagraph("Preview only · "+option.title+(installation?" · Installation enquiry":"")),
+    familyParagraph("Confirm only to create a fictional local demonstration reference."),
+    familyButton("Confirm demonstration",()=>{
+      familyBooking={id:crypto.randomUUID(),option,installation,stage:"confirmed"};
+      familyConfirmed();
+    }),familyButton("Cancel preview",()=>openFamilyOption(option.id,installation)));
+  familyModal("Demonstration booking",body);
+}
+function familyConfirmed(){
+  const booking=familyBooking;if(!booking)return;
+  const body=document.createElement("div");
+  body.append(familyParagraph("Demo reference · "+booking.id.slice(0,8)),
+    familyParagraph("No service has been reserved."),
+    familyButton("Simulate completed visit",()=>{
+      if(booking.stage==="confirmed"){booking.stage="completed";booking.date=today();}
+      familyCompletion(booking);
+    }));
+  familyModal("Demonstration confirmed",body);
+}
+function familyCompletion(booking){
+  const body=document.createElement("div");
+  body.append(familyParagraph("Simulated in-app notice · Your fictional service report is ready."),
+    familyButton("Review digital report",()=>familyReport(booking)));
+  familyModal("Visit completed · demo",body);
+}
+function familyReport(booking){
+  if(booking.stage!=="completed")return;
+  const option=booking.option,body=document.createElement("div");
+  const saved=Object.values(state.appliances).find(p=>p.records.some(r=>r.id===booking.id));
+  const work=booking.installation?"Installation enquiry assessed in the demonstration; completed installation not documented.":option.work;
+  body.append(familyParagraph("Demo visit · "+booking.date),familyParagraph(work),
+    familyParagraph("No documented maintenance interval."),familyParagraph("No actual UC transaction or retention event."));
+  if(option.kind!=="personal")body.append(familyParagraph("Coverage and materials not documented."));
+  if(saved){body.append(familyButton("View saved history",()=>navigateTo("history",saved.id)));}
+  else {
+    const label=document.createElement("label"),select=document.createElement("select");
+    label.textContent="Save to a care subject (optional) ";
+    const newOption=document.createElement("option");newOption.value="";newOption.textContent="Create a new demo subject";select.append(newOption);
+    Object.values(state.appliances).filter(p=>p.category===option.id).forEach(p=>{
+      const o=document.createElement("option");o.value=p.id;o.textContent=p.name;select.append(o);
+    });
+    label.append(select);body.append(label,familyParagraph("Saved information is visible to anyone using this browser profile."));
+    body.append(familyButton("Confirm and save report",()=>{
+      let profileId;
+      if(commit(data=>{
+        const existing=Object.values(data.appliances).find(p=>p.records.some(r=>r.id===booking.id));
+        if(existing){profileId=existing.id;return;}
+        let p=data.appliances[select.value];
+        if(select.value && (!p||p.category!==option.id))throw Error("Invalid subject");
+        if(!p){const id=crypto.randomUUID();p={id,name:option.title+" · "+booking.id.slice(0,8),category:option.id,kind:option.kind,records:[]};data.appliances[id]=p;}
+        profileId=p.id;p.records.push({id:booking.id,date:booking.date,source:"Simulated report",workPerformed:work,partsRecorded:"Not documented.",warrantyFlag:"Not documented.",notes:"Fictional visit. No scheduled interval documented.",details:{category:option.title,reference:"Demo professional "+booking.id.slice(0,8),guidance:"No documented interval."},catalogueId:option.id});
+      })){showToast("Demo report saved.");navigateTo("history",profileId);}
+    }),familyButton("Leave without saving",()=>closeInAppModal()));
+  }
+  familyModal(option.title+" · digital report",body);
+}
+document.addEventListener("DOMContentLoaded",async()=>{
+  const root=$id("familyServices");if(!root)return;
+  root.textContent="Loading service catalogue…";
+  try{
+    await loadFamilyOptions();root.replaceChildren();
+    [...new Set(familyOptions.map(x=>x.family))].forEach(name=>{
+      const btn=familyButton(name,()=>familyGroup(name));btn.className="hub-row";root.append(btn);
+    });
+  }catch{root.textContent="Service catalogue unavailable. Reload the page to retry.";}
+});

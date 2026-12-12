@@ -177,7 +177,7 @@ function editRecord(profileId,id){
 }
 function removeRecord(profileId,id){
   if(!confirm("Remove this visit from local history?"))return;
-  if(commit(data=>{const p=data.appliances[profileId];p.records=p.records.filter(r=>r.id!==id);if(id===washerVisit.id)delete p.preferredPro;})){render();}
+  if(commit(data=>{const p=data.appliances[profileId];p.records=p.records.filter(r=>r.id!==id);if(!p.records.some(r=>r.details?.reference===p.preferredPro))delete p.preferredPro;})){render();}
 }
 async function refreshAiHistorySummary(){
   const data=selectedHistory(), generation=++revision;

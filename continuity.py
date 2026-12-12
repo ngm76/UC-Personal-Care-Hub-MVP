@@ -4,6 +4,7 @@ import json
 import os
 from collections import deque
 from datetime import date
+from pathlib import Path
 from time import monotonic
 from typing import Literal
 from uuid import UUID
@@ -14,9 +15,10 @@ from pydantic import Field, field_validator
 from providers import ProviderHTTPError, completion
 from workflow import Strict
 
-Category = Literal["washer", "purifier", "unknown", "other"]
+Category = Literal["washer", "purifier", "ac", "cleaning", "pest", "women_grooming", "women_spa", "men_grooming", "men_massage", "electrician", "plumber", "carpenter", "painting", "waterproofing", "wall_panels", "unknown", "other"]
+FAMILY_OPTIONS = {entry["id"]: entry for entry in json.loads((Path(__file__).parent / "frontend" / "family-catalogue.json").read_text(encoding="utf-8"))}
 Signal = Literal["noise", "low_flow", "leak", "failure", "installation", "recurrence", "coverage",
-                 "resolved", "maintenance", "history", "hazard", "unclear", "spin", "preferences", "unknown_part"]
+                 "resolved", "maintenance", "history", "hazard", "unclear", "spin", "preferences", "unknown_part", "service_request", "scope_unknown"]
 Part = Literal["bearing", "filter", "pump", "motor", "unknown"]
 Action = Literal["check_warranty_conditions", "get_service_options", "get_service_history",
                  "get_maintenance_guidance", "get_customer_preferences", "clarify", "monitor", "abstain"]
@@ -99,6 +101,10 @@ def allowed_tools(d, records):
     # Explicit installation already specifies the work; do not offer clarification.
     if "installation" in sig and not (sig & {"noise", "low_flow", "leak", "failure", "unclear"}):
         return ["get_service_options"]
+    if "scope_unknown" in sig:
+        return ["clarify"]
+    if d.category in FAMILY_OPTIONS and d.category not in ("washer", "purifier"):
+        return ["get_service_options"] if "service_request" in sig else ["clarify"]
     if "noise" in sig and "spin" not in sig:
         return ["clarify", "get_service_history"] if records else ["clarify"]
     return ["get_service_options", "clarify"]
@@ -119,6 +125,9 @@ def decide(d, plan, records, as_of):
             return "Clarification needed", "Which component was mentioned for the current issue? A symptom alone cannot establish coverage.", ids, ["Bearing", "Filter", "Pump", "Motor", "I don’t know which part"]
         return "Coverage unknown", "The saved evidence does not establish matching coverage. Ask the original provider about the earlier work before choosing a new service.", ids, []
     if tool == "get_service_options":
+        if d.category not in ("washer", "purifier"):
+            option = FAMILY_OPTIONS[d.category]
+            return "Possible service option", f"{option['title']} · Delhi NCR reference. {option['scope']} Confirm local availability. Demonstration only.", [], []
         option = CATALOGUE[(d.category, "installation" in d.signals)]
         preference = "" if d.preference=="unspecified" else f" Your saved preference is {d.preference}; confirm it with the provider."
         return "Possible service option", f"{option} · demonstration catalogue. This option fits the appliance and requested work. Confirm scope and local availability; an assessment does not establish a replacement is needed."+preference, [], []
@@ -131,9 +140,11 @@ def decide(d, plan, records, as_of):
     if tool == "monitor":
         return "No immediate service", "If it is working normally and the issue has stopped, monitor it. There is no reason here to arrange another visit.", [], []
     if tool == "abstain":
-        return "Outside this catalogue", "I can help with washing machines and water purifiers. I have no verified service match for that request.", [], []
+        return "Outside this catalogue", "I have no verified service match for that request in this bounded catalogue.", [], []
     if d.category == "unknown":
-        return "Clarification needed", "Which appliance needs attention?", [], ["Washing machine", "Water purifier", "Another appliance"]
+        return "Clarification needed", "Which service do you need? Choose one family or describe a specific task.", [], ["Washing machine", "Water purifier", "AC repair", "Home deep cleaning", "Threading", "Haircut for men", "Electrician consultation", "Home painting consultation"]
+    if d.category not in ("washer", "purifier"):
+        return "Clarification needed", "What specific work do you need? The reference catalogue does not establish a match for this request yet. You can also browse services.", [], []
     if "noise" in d.signals:
         return "Clarification needed", "When do you hear the noise?", [], ["Only during the spin cycle", "It has stopped", "It returned after repair"]
     return "Clarification needed", "What has changed, or what work do you need?", [], ["Installation", "Performance issue", "Check documented warranty"]
@@ -145,13 +156,13 @@ live_slots = asyncio.Semaphore(2)
 
 
 async def advise(d: RequestData, live: bool):
-    records = [r for r in d.visits if r.category == d.category and d.category in ("washer","purifier")]
+    records = [r for r in d.visits if r.category == d.category and d.category in FAMILY_OPTIONS]
     def answer(values, tool, mode, model="", tokens=None):
         outcome, message, evidence, choices = values
         return Answer(outcome=outcome,message=message,evidence=evidence,choices=choices,tool=tool,
                       mode=mode,model=model,tokens=tokens)
     if "hazard" in d.signals:
-        return answer(("Safety first","Stop using the appliance. Keep away from exposed wiring, smoke or leaking water near electricity. Seek qualified help; contact local emergency services if there is immediate danger.",[],[]),"none","safety")
+        return answer(("Safety first","Stop the activity and keep away from the hazard. Seek qualified help; contact local emergency services if there is immediate danger.",[],[]),"none","safety")
     allowed = allowed_tools(d, records)
     plan = Plan(tool=allowed[0], appliance=d.category)
     mode,model,tokens = "offline","",None
