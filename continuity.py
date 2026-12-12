@@ -114,6 +114,8 @@ def decide(d, plan, records, as_of):
     tool = plan.tool
     ids = [r.id for r in records]
     if tool == "check_warranty_conditions":
+        if d.category not in ("washer", "purifier"):
+            return "Coverage unknown", "This prototype does not establish warranty applicability for this service type. Check the original provider's documented terms.", ids, []
         documented = [r for r in records if r.date and r.expires and r.date <= r.expires and r.date <= as_of]
         matching = [r for r in documented if r.covered != "unknown" and r.covered == d.component]
         active = [r for r in matching if as_of <= r.expires]

@@ -171,7 +171,7 @@ function startCareChat(mode){
   if(busy){showToast("Wait for the current reply first.");return;}
   const history=mode==="history";
   if(history && !selection.size)selection=new Set(state.appliances[state.selectedApplianceId].records.slice(0,20).map(r=>r.id));
-  if(history && familyCategorySupported(state.appliances[state.selectedApplianceId].category||categoryOf(state.appliances[state.selectedApplianceId].name))){
+  if(history && (familyCategorySupported(state.appliances[state.selectedApplianceId].category)||["washer","purifier"].includes(categoryOf(state.appliances[state.selectedApplianceId].name)))){
     const id=state.selectedApplianceId, ids=[...selection];
     closeInAppModal();reset();location.hash="ask";route();
     hubConversation={category:state.appliances[id].category||categoryOf(state.appliances[id].name),profile:id,ids,signals:[],component:"unknown"};

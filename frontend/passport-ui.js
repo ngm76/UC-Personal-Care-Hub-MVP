@@ -242,7 +242,7 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
 
           <!-- Section: Appliances -->
           <section class="space-y-2.5">
-            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-[#59606B] px-0.5">Appliances</h2>
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-[#59606B] px-0.5">Saved care subjects</h2>
 
 ${Object.values(state.appliances).map(ac=>`<button onclick="navigateTo('history', '${ac.id}')" class="w-full text-left bg-white rounded-2xl border border-gray-200 p-4 hover:border-gray-300 shadow-xs transition-all flex items-center justify-between gap-3 group">
               <div class="flex items-start gap-3 min-w-0">
@@ -381,9 +381,9 @@ ${Object.values(state.appliances).map(ac=>`<button onclick="navigateTo('history'
                   ${rec.details?reportDetails(rec):""}
                   ${rec.expires?'<p>Recorded expiry · '+escapeHtml(rec.expires)+' · '+escapeHtml(rec.covered)+'</p>':""}
 
-                  ${rec.partsRecorded ? `<p class="text-[11px] text-[#59606B] mt-1">${escapeHtml(rec.partsRecorded)}</p>` : ''}
+                  ${appliance.kind!=="personal" && rec.partsRecorded ? `<p class="text-[11px] text-[#59606B] mt-1">${escapeHtml(rec.partsRecorded)}</p>` : ''}
 
-                  ${rec.warrantyFlag ? `
+                  ${appliance.kind!=="personal" && rec.warrantyFlag ? `
                     <div class="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FFFBEB] border border-[#B45309]/20 text-[#B45309] text-[10px] font-medium">
                       <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
                       <span>${escapeHtml(rec.warrantyFlag)}</span>
@@ -428,7 +428,7 @@ ${Object.values(state.appliances).map(ac=>`<button onclick="navigateTo('history'
           <label for="externalNotes">Describe the past service</label><textarea id="externalNotes" maxlength="1200" rows="2" class="w-full border rounded-xl p-2.5"></textarea>
           <button type="button" onclick="draftExternal(this)" class="border rounded-xl p-2">Create editable draft</button>
           <div>
-            <label class="block text-[11px] font-semibold text-[#59606B] mb-1">Appliance</label>
+            <label class="block text-[11px] font-semibold text-[#59606B] mb-1">Care subject (appliance, area, person-free profile or project)</label>
 <input id="extAppliance" list="knownProfiles" maxlength="80" required value="${escapeHtml(state.appliances[defaultApplianceId]?.name || '')}" class="w-full border rounded-xl p-2.5"><datalist id="knownProfiles">${Object.values(state.appliances).map(p=>'<option value="'+escapeHtml(p.name)+'">').join('')}</datalist>
           </div>
           <div class="grid grid-cols-2 gap-2.5">

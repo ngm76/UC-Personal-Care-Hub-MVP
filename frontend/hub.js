@@ -24,7 +24,7 @@ function openWasherReport(){location.hash="care/washer-report";}
 function reportDetails(r){
   return '<dl class="report-spec">'+Object.entries({"Category":r.details.category,"Reported issue":r.details.issue,
     "Professional finding":r.details.finding,"Reason for replacement":r.details.reason,"Professional reference":r.details.reference,
-    "Care guidance":r.details.guidance}).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+escapeHtml(v)+'</dd></div>').join("")+'</dl>';
+    "Care guidance":r.details.guidance}).filter(([k,v])=>v).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+escapeHtml(v)+'</dd></div>').join("")+'</dl>';
 }
 function washerReportView(){
   const saved=Object.values(state.appliances).find(p=>p.records.some(v=>v.id===washerVisit.id));
@@ -50,13 +50,14 @@ function planLine(p){
 function hubPlans(){
   const profiles=Object.values(state.appliances);
   return '<section class="hub-card"><button class="light" onclick="editAppliance()">Add appliance</button> '+profiles.map(p=>'<button class="light" onclick="editAppliance(\''+p.id+'\')">Manage '+escapeHtml(p.name)+'</button>').join(" ")+'</section><section class="hub-card"><p class="hub-kicker">Personal plans</p><h3>Reminders & preferences</h3>'+
-    (profiles.length?profiles.map(planLine).join(""):'<p>Save a visit to plan care for an appliance.</p>')+'</section>';
+    (profiles.length?profiles.map(planLine).join(""):'<p>Save a visit to create an optional care plan.</p>')+'</section>';
 }
 function editAppliance(id=null){
   const p=state.appliances[id];
   openInAppModal('<form class="hub-report" id="applianceForm"><h2>'+ (p?'Manage appliance':'Add appliance')+'</h2><label>Appliance label<input id="applianceLabel" required maxlength="80" placeholder="e.g. Kitchen purifier" value="'+escapeHtml(p?.name||"")+'"></label><label>Category<select id="applianceCategory"><option value="washer">Washing machine</option><option value="purifier">Water purifier</option><option value="other">Other appliance</option></select></label><button class="primary">Save appliance</button> '+(p?'<button type="button" id="removeAppliance">Delete appliance and its records</button>':'')+' <button type="button" onclick="closeInAppModal()">Cancel</button></form>');
   const hasVisits=Boolean(p?.records.length);
   const category=p?.category||categoryOf(p?.name||"");
+  if(p && familyCategorySupported(category) && !$id("applianceCategory").querySelector('option[value="'+category+'"]')){const o=document.createElement("option");o.value=category;o.textContent=category.replaceAll("_"," ");$id("applianceCategory").append(o);}
   if(p)$id("applianceCategory").value=category==="unknown"?"other":category;
   // A profile carrying visits cannot be renamed or reclassified as another appliance.
   $id("applianceLabel").readOnly=hasVisits;$id("applianceCategory").disabled=hasVisits;
@@ -88,7 +89,7 @@ function editHubPlan(id){
 }
 function renderHubOverview(){
   const profiles=Object.values(state.appliances);
-  $id("homeSaved").innerHTML='<h2>Saved appliances</h2>'+(profiles.length?profiles.map(p=>'<button class="hub-row" onclick="navigateTo(\'history\',\''+p.id+'\')"><span><b>'+escapeHtml(p.name)+'</b><small>'+p.records.length+' saved visits</small></span> ›</button>').join(""):'<p class="hub-empty">Your saved appliances will appear here after your first report.</p>')+
+  $id("homeSaved").innerHTML='<h2>Saved care subjects</h2>'+(profiles.length?profiles.map(p=>'<button class="hub-row" onclick="navigateTo(\'history\',\''+p.id+'\')"><span><b>'+escapeHtml(p.name)+'</b><small>'+p.records.length+' saved visits</small></span> ›</button>').join(""):'<p class="hub-empty">Your saved care records will appear here after your first report.</p>')+
     (profiles.some(p=>p.reminder||p.planDate)?'<h2>Upcoming plans</h2>'+profiles.filter(p=>p.reminder||p.planDate).map(planLine).join(""):"");
   $id("profileSettings").innerHTML='<div class="hub-card"><h2>Service preferences</h2><p>Choose a timing or communication preference for care advice.</p>'+
     ['Morning','Afternoon','Explain options first','Fragrance-free products'].map(v=>'<label class="hub-choice"><input type="checkbox" value="'+v+'" '+(state.personalCarePreferences.includes(v)?'checked':'')+'> '+v+'</label>').join("")+
@@ -125,10 +126,12 @@ async function sendHubTurn(text){
   if(busy)return;
   const request=interpretHub(text,hubConversation),profiles=Object.values(state.appliances).filter(p=>(p.category||categoryOf(p.name))===request.category);
   const legacy=["washer","purifier"].includes(request.category);
-  const active=profiles.find(p=>p.id===hubConversation?.profile)||(legacy&&profiles.length===1?profiles[0]:null);
-  if(profiles.length>1 && !active && (legacy || request.signals.some(s=>["history","coverage","recurrence","maintenance"].includes(s)))){
+  const historyIntent=request.signals.some(s=>["history","coverage","recurrence","maintenance"].includes(s));
+  const omitHistory=hubConversation?.skipHistory && hubConversation.category===request.category;
+  const active=omitHistory?null:profiles.find(p=>p.id===hubConversation?.profile)||(legacy&&historyIntent&&profiles.length===1?profiles[0]:null);
+  if(profiles.length && !active && historyIntent && !omitHistory && !request.signals.includes("hazard")){
     bubble("Care assistant","Which saved appliance do you mean?");choices([]);
-    for(const p of profiles){const b=node("button",p.name);b.onclick=()=>{hubConversation={...request,profile:p.id};sendHubTurn(text);};$id("quick").append(b);}return;
+    for(const p of profiles){const b=node("button",p.name);b.onclick=()=>{hubConversation={...request,profile:p.id};sendHubTurn(text);};$id("quick").append(b);}const skip=node("button","Continue without history");skip.onclick=()=>{hubConversation={...request,skipHistory:true};sendHubTurn(text);};$id("quick").append(skip);return;
   }
   const ids=active?.id===hubConversation?.profile?hubConversation?.ids:null;
   const records=(active?.records||[]).filter(r=>!ids||ids.includes(r.id)).slice(0,8);
@@ -144,7 +147,7 @@ async function sendHubTurn(text){
       body:JSON.stringify({...request,visits,preference:({"Morning":"morning","Afternoon":"afternoon","Explain options first":"explain options","Fragrance-free products":"fragrance-free"})[pref]||"unspecified"}),signal:AbortSignal.timeout(21000)});
     if(!resp.ok)throw Error(resp.status===429?"The assistant is at its usage limit. Please try later.":"The assistant could not complete that request. Try again.");
     const a=await resp.json();if(generation!==hubVersion)return;
-    hubConversation={...request,ids,profile:active?.id,waiting:a.choices.length>0};
+    hubConversation={...request,ids,profile:active?.id,skipHistory:omitHistory,waiting:a.choices.length>0};
     bubble("You",text);const card=node("article","");card.className="hub-card hub-answer";
     card.append(node("small",a.mode==="groq"?"Live AI · Care assistant":a.mode==="safety"?"Safety guidance":"Offline demonstration"),node("h3",a.outcome),node("p",a.message));
     const supporting=records.filter(r=>a.evidence.includes(r.id));
