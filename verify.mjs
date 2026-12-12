@@ -47,7 +47,10 @@ try {
         if (data.id !== key) return;
         clearTimeout(timer);
         socket.removeEventListener("message",receive);
-        if (data.error || data.result?.exceptionDetails) fail(Error("Browser operation failed"));
+        if (data.error || data.result?.exceptionDetails) {
+          const detail=data.result?.exceptionDetails;
+          fail(Error("Browser operation failed ["+method+"]: "+(detail?.exception?.description||detail?.text||data.error?.message||"Unknown error")+(method==="Runtime.evaluate"?"\nExpression: "+String(params?.expression).slice(0,500):"")));
+        }
         else ok(data.result);
       }
       socket.addEventListener("message",receive);

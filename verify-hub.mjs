@@ -17,7 +17,9 @@ export async function verifyHub({evaluate,waitFor,capture,cdp,origin,live=false}
   await click("#inAppModalContent button[type='submit']");
   await waitFor("state.appliances[state.selectedApplianceId].records.length===2");
   await go("care");await click(`button[onclick="editHubPlan('${id}')"]`);
-  await fill("hubReminder","2027-02-15");await fill("hubPlanDate","2027-02-20");await click("#hubPro");
+  await fill("hubReminder","2027-02-15");await fill("hubPlanDate","2027-02-20");
+  assert.equal(await evaluate("!!document.querySelector('#hubPro')"),true,"A source-labelled demo professional must remain selectable alongside an external record");
+  await click("#hubPro");
   await click("#hubPlanForm .primary");await go("home");await waitFor("document.querySelector('#homeSaved').innerText.includes('2027-02-15')");
   await capture("hub-home-saved","mobile");
   await go("profile");await click("#profileSettings input[value='Morning']");await capture("hub-profile","mobile");

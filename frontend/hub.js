@@ -76,7 +76,7 @@ function editAppliance(id=null){
 }
 function editHubPlan(id){
   const p=state.appliances[id];if(!p)return;
-  const pro=(p.records.find(r=>r.details?.reference===p.preferredPro)||p.records.find(r=>r.details?.reference))?.details?.reference;
+  const pro=(p.records.find(r=>r.details?.reference && r.details.reference===p.preferredPro)||p.records.find(r=>r.details?.reference))?.details?.reference;
   openInAppModal('<form id="hubPlanForm" class="hub-report"><h2>'+escapeHtml(p.name)+'</h2><p>Choose dates for yourself. These plans do not reserve a visit or send a notification. No automatic service interval is assumed.</p><label>Reminder date<input type="date" id="hubReminder" value="'+escapeHtml(p.reminder||"")+'"></label><label>Tentative service date<input type="date" id="hubPlanDate" value="'+escapeHtml(p.planDate||"")+'"></label>'+
     (pro?'<label><input type="checkbox" id="hubPro" '+(p.preferredPro?'checked':'')+'> Prefer '+escapeHtml(pro)+' for a future visit</label>':'')+
     '<button class="primary">Save plan</button><button type="button" id="clearHubPlan">Clear plan</button><button type="button" onclick="closeInAppModal()">Close</button></form>');
