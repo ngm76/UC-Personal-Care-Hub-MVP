@@ -5,6 +5,12 @@ import os
 import re
 
 
+class ProviderHTTPError(RuntimeError):
+    def __init__(self, status):
+        self.status = status
+        super().__init__(f"Provider returned HTTP {status}.")
+
+
 def completion(provider, model, prompt, output_limit):
     prefix = provider.upper()
     key = os.getenv(prefix + "_API_KEY", "").strip()
@@ -29,7 +35,7 @@ def completion(provider, model, prompt, output_limit):
         connection.request("POST", path, body=json.dumps(data), headers=headers)
         response = connection.getresponse()
         if response.status != 200:
-            raise RuntimeError(f"Provider returned HTTP {response.status}.")
+            raise ProviderHTTPError(response.status)
         raw = response.read(16385)
         if len(raw) > 16384:
             raise RuntimeError("Response exceeded limit.")
@@ -41,5 +47,7 @@ def completion(provider, model, prompt, output_limit):
         return output, result
     except (KeyError, IndexError, TypeError) as exc:
         raise ValueError("Invalid provider envelope.") from exc
+    except http.client.HTTPException as exc:
+        raise RuntimeError("Provider connection failed.") from exc
     finally:
         connection.close()

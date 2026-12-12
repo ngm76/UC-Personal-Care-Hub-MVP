@@ -19,6 +19,12 @@ async function ready(url) {
 }
 try {
   assert.deepEqual(await ready(origin + "/api/health"), {status:"ready",mode:"mock"});
+  for(const [fixture,tool,result] of [["count-example","count_words",3],["uppercase-example","uppercase","SILVER LEAF"]]){
+    const response=await fetch(origin+"/api/evaluate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fixture})});
+    assert.equal(response.status,200);
+    assert.deepEqual(await response.json(),{mode:"mock",tool,result});
+  }
+  console.log("PASS both synthetic tools through the mock HTTP route");
   const profile = await mkdtemp(path.join(tmpdir(), "uc-browser-"));
   browser = spawn(process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
     ["--headless=new","--disable-gpu","--disable-background-networking","--no-first-run","--no-proxy-server",

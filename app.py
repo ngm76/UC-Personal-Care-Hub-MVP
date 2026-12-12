@@ -1,3 +1,5 @@
+import asyncio
+import hmac
 import os
 from collections import deque
 from pathlib import Path
@@ -9,6 +11,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
+from providers import ProviderHTTPError
+from synthetic_tools import Evaluation, ToolResult, evaluate
 from care import Guidance, History, Inquiry, MockCare, Note, Report, Summary, operate
 from advisor import AdvisorMock
 from contract import Probe, Reply
@@ -94,6 +98,47 @@ async def summary(request: Request):
 async def assistance(request: Request):
     data = await read_input(request, Inquiry, 131072, workflow_requests, 60)
     return operate(care_provider, "assistant", data, Guidance)
+
+
+# A live reservation survives failures and timeouts for the life of this single worker.
+evaluation_requests = deque()
+app.state.live_reserved = False
+
+
+def evaluation_error(code, reason):
+    return HTTPException(code, detail={"state": reason, "fallback": "mock_available"})
+
+
+@app.post("/api/evaluate", response_model=ToolResult)
+async def evaluate_fixture(request: Request):
+    data = await read_input(request, Evaluation, 256, evaluation_requests, 12)
+    if data.mode == "mock":
+        return evaluate(data)
+
+    if os.getenv("MVP_LIVE_ENABLED") != "1":
+        raise evaluation_error(403, "live_disabled")
+    token = os.getenv("MVP_OPERATOR_TOKEN", "")
+    supplied = request.headers.get("Authorization", "")
+    if len(token) < 32 or not hmac.compare_digest(supplied.encode(), ("Bearer " + token).encode()):
+        raise evaluation_error(403, "operator_access_required")
+    model = os.getenv("GROQ_MODEL", "").strip()
+    if not model or not os.getenv("GROQ_API_KEY", "").strip():
+        raise evaluation_error(503, "provider_unconfigured")
+    if app.state.live_reserved:
+        raise evaluation_error(429, "live_budget_used")
+    app.state.live_reserved = True
+    try:
+        return await asyncio.wait_for(asyncio.to_thread(evaluate, data, model), timeout=18)
+    except TimeoutError:
+        raise evaluation_error(504, "provider_timeout") from None
+    except ProviderHTTPError as exc:
+        if exc.status == 429:
+            raise evaluation_error(429, "provider_rate_limited") from None
+        raise evaluation_error(503, "provider_unavailable") from None
+    except (OSError, RuntimeError):
+        raise evaluation_error(503, "provider_unavailable") from None
+    except (ValueError, TypeError):
+        raise evaluation_error(502, "invalid_provider_response") from None
 
 
 app.mount("/", StaticFiles(directory=Path(__file__).parent / "frontend", html=True))

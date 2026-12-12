@@ -30,8 +30,16 @@ With the virtual environment active, run `python -m unittest discover -v` and `n
 
 ## Synthetic provider probe
 
-Run `python probe.py` to preview the fixed prompt offline. The expected JSON is `{"signal":"pong"}`. For a separately approved free-tier check, set GROQ_API_KEY and GROQ_MODEL in the operator process environment using a trusted secret manager. Run `python probe.py --provider groq --approved-live` once. Select Gemini only after separate approval, using GEMINI_API_KEY, GEMINI_MODEL and `--provider gemini`. Confirm the model, free entitlement and disabled billing before approval. Each invocation sends one fixed prompt, caps output at 128 tokens and validates the result. Errors end the attempt. The web server has no live route and needs no keys.
+Run `python probe.py` to preview the fixed prompt offline. The expected JSON is `{"signal":"pong"}`. For a separately approved free-tier check, set GROQ_API_KEY and GROQ_MODEL in the operator process environment using a trusted secret manager. Run `python probe.py --provider groq --approved-live` once. Select Gemini only after separate approval, using GEMINI_API_KEY, GEMINI_MODEL and `--provider gemini`. Confirm the model, free entitlement and disabled billing before approval. Each invocation sends one fixed prompt, caps output at 128 tokens and validates the result. Errors end the attempt. The customer routes remain mock-only and need no keys.
 
 ## Deployment configuration
 
-Use this folder as the standalone repository root. After deployment approval, the Render blueprint targets a single free web service. Set FRONTEND_ORIGIN to the exact GitHub Pages HTTPS origin (scheme and host only). Enable GitHub Actions as the Pages source and manually dispatch the Pages workflow with the Render HTTPS origin. Only frontend assets are uploaded. Availability of free hosting and provider access requires verification at execution time.
+The single-service Render blueprint serves both the mobile frontend and FastAPI on the same origin. It selects the free plan, one worker, manual deployment and mock defaults. Verify account entitlement before any approved deployment. For a separate GitHub Pages frontend, set FRONTEND_ORIGIN to the exact approved frontend origin and run the existing manual Pages workflow.
+
+## Synthetic tool execution
+
+POST JSON to `/api/evaluate` with `{"fixture":"count-example","mode":"mock"}` or use `uppercase-example`. Results include the mode, validated tool and locally computed result. The fixtures accept no customer text.
+
+For a separately approved free-tier run, start one worker with server-side `MVP_LIVE_ENABLED=1`, `GROQ_API_KEY`, an explicitly approved `GROQ_MODEL`, and a random `MVP_OPERATOR_TOKEN` of at least 32 characters. From an operator HTTP client, send the same fixture with `mode` set to `groq` and the operator token as a Bearer credential. Keep both secrets outside the browser, repository and logs. On Render use service environment secrets. This route allows one upstream attempt per process lifetime, including failures, with a fixed short prompt, a 128-token output cap and an 18-second application deadline. Restarting the worker resets its allowance. This is an operator evaluation limit, not an account spending cap.
+
+Errors identify the failure in `detail.state`; `detail.fallback` indicates that the operator can submit the fixture separately in mock mode. There is no automatic retry or provider switch.
