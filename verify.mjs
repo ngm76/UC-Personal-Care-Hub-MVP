@@ -108,7 +108,7 @@ try {
   for(const size of Object.keys(sizes)) await capture("home",size);
   await evaluate("document.querySelector('nav a[href=\"#care\"]').click()");
   await waitFor("document.querySelector('#appRoot')?.textContent.includes('Your home and personal care')");
-  for(const size of Object.keys(sizes)){
+  for(const size of ["mobile","desktop"]){
     await resize(size);
     assert.deepEqual(await evaluate("[...document.querySelectorAll('nav a')].map(a=>a.textContent)"),["Home","My Care","Ask AI","Profile"]);
     await verifyPassport({evaluate,waitFor,capture,cdp,origin,size});

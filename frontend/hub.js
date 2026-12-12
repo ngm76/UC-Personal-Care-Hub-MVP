@@ -59,7 +59,7 @@ function hubPlans(){
 }
 function editAppliance(id=null){
   const p=state.appliances[id];
-  openInAppModal('<form class="hub-report" id="applianceForm"><h2>'+ (p?'Manage care item':'Add care item')+'</h2><label>Care item label<input id="applianceLabel" required maxlength="80" placeholder="e.g. Kitchen purifier" value="'+escapeHtml(p?.name||"")+'"></label><label>Category<select id="applianceCategory"><option value="washer">Washing machine</option><option value="purifier">Water purifier</option><option value="other">Other appliance</option></select></label><button class="primary">Save care item</button> '+(p?'<button type="button" class="danger" id="removeAppliance">Delete care item and its records</button>':'')+' <button type="button" onclick="closeInAppModal()">Cancel</button></form>');
+  openInAppModal('<form class="hub-report" id="applianceForm"><h2>'+ (p?'Manage care item':'Add care item')+'</h2><label>Care item label<input id="applianceLabel" required maxlength="80" placeholder="e.g. Kitchen purifier or living room" value="'+escapeHtml(p?.name||"")+'"></label><label>Category<select id="applianceCategory"><option value="washer">Washing machine</option><option value="purifier">Water purifier</option><option value="other">Other care item</option></select></label><button class="primary">Save care item</button> '+(p?'<button type="button" class="danger" id="removeAppliance">Delete care item and its records</button>':'')+' <button type="button" onclick="closeInAppModal()">Cancel</button></form>');
   const hasVisits=Boolean(p?.records.length);
   const category=p?.category||categoryOf(p?.name||"");
   familyOptions.forEach(option=>{if(!$id("applianceCategory").querySelector('option[value="'+option.id+'"]')){const o=document.createElement("option");o.value=option.id;o.textContent=option.title;$id("applianceCategory").append(o);}});
@@ -69,7 +69,7 @@ function editAppliance(id=null){
   if(hasVisits)$id("applianceForm").querySelector("h2").after(node("p","Saved visits keep their original care item identity."));
   $id("applianceForm").onsubmit=e=>{
     e.preventDefault();const name=$id("applianceLabel").value.trim(),kind=$id("applianceCategory").value;
-    if(!name||Object.values(state.appliances).some(item=>item.id!==id&&item.name.toLowerCase()===name.toLowerCase())){showToast("Choose a distinct appliance label.");return;}
+    if(!name||Object.values(state.appliances).some(item=>item.id!==id&&item.name.toLowerCase()===name.toLowerCase())){showToast("Choose a distinct care item label.");return;}
     if(!hasVisits && commit(data=>{const item=data.appliances[id]||profileFor(data,name);item.name=name;item.category=kind;item.kind=familyOptions.find(o=>o.id===kind)?.kind||"asset";})){render();renderHubOverview();}
     closeInAppModal();
   };
@@ -88,7 +88,7 @@ function editHubPlan(id){
   function save(clear){
     if(!commit(data=>{const dest=data.appliances[id];dest.reminder=clear?"":$id("hubReminder").value;
       dest.planDate=clear?"":$id("hubPlanDate").value;dest.preferredPro=!clear&&$id("hubPro")?.checked?pro:"";}))return;
-    closeInAppModal();render();renderHubOverview();showToast(clear?"Plan cleared.":"Plan saved on this device.");
+    closeInAppModal();render();renderHubOverview();showToast(clear?"Plan cleared.":"Plan saved on this device.","success");
   }
   $id("hubPlanForm").onsubmit=e=>{e.preventDefault();save(false);};$id("clearHubPlan").onclick=()=>save(true);
 }

@@ -52,3 +52,5 @@ With offline flags, set HUB_VERIFY_DISCOVERY=1 and run node verify.mjs for the s
 ## Consumer visual release review
 
 Offline node verify.mjs now captures the integrated visual journey at widths 360, 390, 440 and desktop (when CARE_SCREENSHOTS points to a directory), and reports any visible control shorter than 44px for review. Captures are evidence for manual review, not automated visual acceptance. Native browser destructive confirmations remain in use and are tested for both cancellation and confirmation. No provider quota is needed.
+
+For final local review: keep HUB_LIVE_ENABLED, HUB_VERIFY_LIVE, HUB_VERIFY_DISCOVERY and HUB_DISCOVERY_RESUME at 0. Set CARE_SCREENSHOTS to a new folder (e.g. verification-screenshots/ui-final), run the full Python and browser suites, then review the visual-*.png captures. The four-width sweep captures the fourteen requested surfaces, plus edit, export and confirmed demo states. Browser-native confirmation prompts are functional checks rather than PNG captures. No actual device or independent customer usability is claimed by this automation.

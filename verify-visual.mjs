@@ -47,6 +47,8 @@ export async function verifyVisualJourney({evaluate,waitFor,capture,cdp,origin})
   await text("#appRoot button","Plan care");await shot("12-reminder");
   await evaluate("document.querySelector('#hubReminder').value='2027-02-15'");
   await text("#inAppModalContent button","Save plan");
+  await text("#appRoot button","Plan care");await text("#inAppModalContent button","Close");
+  assert.equal(await evaluate("document.querySelector('#inAppModalBackdrop').classList.contains('hidden')"),true);
   await go("#care");await shot("09-my-care");
   await text("#appRoot button","Add external record");
   await evaluate("document.querySelector('#externalNotes').value='Kitchen tap assessed by local technician.'");
@@ -55,7 +57,7 @@ export async function verifyVisualJourney({evaluate,waitFor,capture,cdp,origin})
   await evaluate("[...document.querySelectorAll('#appRoot button')].find(b=>b.textContent.includes('Salon and grooming')).click()");
   await waitFor("state.activeScreen==='personal'");await shot("13-preferences");
   await go("#profile");await shot("14-profile");
-  await text("#profileSettings button","Export summary ›");await shot("14b-export");await click("#inAppModalContent [aria-label='Close dialog']");
+  await click('#profileSettings button[onclick="openExportModal()"]');await shot("14b-export");await click("#inAppModalContent [aria-label='Close dialog']");
   await evaluate("window.confirm=()=>false");
   await text("#profileSettings button","Delete local data");assert.equal(await evaluate("Object.keys(state.appliances).length"),1);
   await evaluate("window.confirm=()=>true");

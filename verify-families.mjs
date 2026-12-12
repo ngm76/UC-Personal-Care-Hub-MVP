@@ -39,7 +39,7 @@ export async function verifyFamilies({evaluate,waitFor,capture,cdp,origin}){
     await clickText(modal,"Confirm demonstration");
     await clickText(modal,"Simulate completed visit");
     await clickText(modal,"Review digital report");
-    assert.match(await evaluate("document.querySelector('#familyBody').innerText"),/Demo visit/);
+    assert.match(await evaluate("document.querySelector('#familyBody').innerText"),/Simulated visit/);
     if(id==="women_grooming")await capture("family-personal-report","mobile");
     if(id==="ac"){
       await clickText(modal,"Leave without saving");

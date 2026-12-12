@@ -1,9 +1,10 @@
     function showToast(message, type = 'dark') {
       const container = document.getElementById('toastContainer');
-      const bg = type === 'success' ? 'bg-[#0F7B52]' : 'bg-[#111111]';
+      const isError=type==="error"||/failed|could not|unable|invalid|unavailable|choose a distinct/i.test(message);
+      const bg=isError?"toast-error":type==="success"?"toast-success":"toast-info";
       container.innerHTML = `
         <div class="${bg} text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 animate-fade-up">
-          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${isError?'M12 8v5m0 3h.01':type==='success'?'M5 13l4 4L19 7':'M12 7v.01M12 11v6'}"/></svg>
           <span>${escapeHtml(message)}</span>
         </div>
       `;
@@ -46,12 +47,14 @@
       document.getElementById(id).classList.add('hidden');
     }
 
+    let sheetReturnFocus=null;
     function openInAppModal(html) {
       const backdrop = document.getElementById('inAppModalBackdrop');
       const content = document.getElementById('inAppModalContent');
+      if(backdrop.classList.contains("hidden"))sheetReturnFocus=document.activeElement;
       content.innerHTML = html;
       const heading=content.querySelector('h1,h2,h3');
-      if(heading){heading.id="active-dialog-title";content.setAttribute("aria-labelledby",heading.id);}
+      if(heading){heading.id="active-dialog-title";heading.tabIndex=-1;content.setAttribute("aria-labelledby",heading.id);}
       else content.removeAttribute("aria-labelledby");
       const existing=content.querySelector('button[onclick="closeInAppModal()"] svg');
       if(existing){existing.closest("button").classList.add("icon-action");existing.closest("button").setAttribute("aria-label","Close dialog");}
@@ -59,14 +62,27 @@
       backdrop.classList.remove('hidden');
       content.scrollTop=0;
       document.body.classList.add("sheet-open");
+      (heading||content.querySelector("button"))?.focus({preventScroll:true});
     }
 
     function closeInAppModal() {
-      document.getElementById('inAppModalBackdrop').classList.add('hidden');
+      const backdrop=document.getElementById('inAppModalBackdrop');
+      const wasOpen=!backdrop.classList.contains('hidden');
+      backdrop.classList.add('hidden');
       document.body.classList.remove("sheet-open");
+      if(wasOpen){if(sheetReturnFocus?.isConnected)sheetReturnFocus.focus({preventScroll:true});sheetReturnFocus=null;}
     }
 
-    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('inAppModalBackdrop').classList.contains('hidden'))closeInAppModal();});
+    document.addEventListener('keydown',e=>{
+      if(document.getElementById('inAppModalBackdrop').classList.contains('hidden'))return;
+      if(e.key==='Escape'){e.preventDefault();closeInAppModal();return;}
+      if(e.key!=='Tab')return;
+      const controls=[...document.getElementById('inAppModalContent').querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex="0"]')].filter(el=>el.getClientRects().length);
+      if(!controls.length){e.preventDefault();return;}
+      const first=controls[0],last=controls.at(-1);
+      if(e.shiftKey&&(document.activeElement===first||!controls.includes(document.activeElement))){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&(document.activeElement===last||!controls.includes(document.activeElement))){e.preventDefault();first.focus();}
+    });
     // Close in-app modal when clicking backdrop
     document.getElementById('inAppModalBackdrop').addEventListener('click', (e) => {
       if (e.target.id === 'inAppModalBackdrop') closeInAppModal();
