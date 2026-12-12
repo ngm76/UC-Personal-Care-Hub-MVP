@@ -76,8 +76,8 @@ function editAppliance(id=null){
 }
 function editHubPlan(id){
   const p=state.appliances[id];if(!p)return;
-  const pro=p.records.find(r=>r.details?.reference)?.details?.reference;
-  openInAppModal('<form id="hubPlanForm" class="hub-report"><h2>'+escapeHtml(p.name)+'</h2><p>Choose dates for yourself. These plans do not reserve a visit or send a notification.</p><label>Reminder date<input type="date" id="hubReminder" value="'+escapeHtml(p.reminder||"")+'"></label><label>Tentative service date<input type="date" id="hubPlanDate" value="'+escapeHtml(p.planDate||"")+'"></label>'+
+  const pro=(p.records.find(r=>r.details?.reference===p.preferredPro)||p.records.find(r=>r.details?.reference))?.details?.reference;
+  openInAppModal('<form id="hubPlanForm" class="hub-report"><h2>'+escapeHtml(p.name)+'</h2><p>Choose dates for yourself. These plans do not reserve a visit or send a notification. No automatic service interval is assumed.</p><label>Reminder date<input type="date" id="hubReminder" value="'+escapeHtml(p.reminder||"")+'"></label><label>Tentative service date<input type="date" id="hubPlanDate" value="'+escapeHtml(p.planDate||"")+'"></label>'+
     (pro?'<label><input type="checkbox" id="hubPro" '+(p.preferredPro?'checked':'')+'> Prefer '+escapeHtml(pro)+' for a future visit</label>':'')+
     '<button class="primary">Save plan</button><button type="button" id="clearHubPlan">Clear plan</button><button type="button" onclick="closeInAppModal()">Close</button></form>');
   function save(clear){
@@ -114,6 +114,7 @@ function interpretHub(text,prior){
   if(detected.length>1)return {category:"unknown",signals:["unclear"],component:"unknown"};
   if(/medical|injur(?:y|ed)|pregnan|allerg|diagnos|pain relief|chest pain/i.test(text) && ["women_grooming","women_spa","men_grooming","men_massage"].includes(category))return {category:"other",signals:["unclear"],component:"unknown"};
   if(detected.length===1 && explicitFamilyRequest(category,text))signals.push("service_request");
+  if(category==="carpenter" && /ceiling mounting|other work/i.test(text) && prior?.waiting)return {category:"other",signals:["scope_unknown"],component:"unknown"};
   if(category==="carpenter" && !/wall.*shelf|shelf.*wall/i.test(text))signals.push("scope_unknown");
   if(/not working (normally|fine)|not resolved|still (noisy|leaking)|stopped working/i.test(text)){
     signals=signals.filter(v=>v!=="resolved");if(!signals.includes("failure"))signals.push("failure");
@@ -131,12 +132,12 @@ async function sendHubTurn(text){
   const legacy=["washer","purifier"].includes(request.category);
   const historyIntent=request.signals.some(s=>["history","coverage","recurrence","maintenance"].includes(s));
   const omitHistory=hubConversation?.skipHistory && hubConversation.category===request.category;
-  const active=omitHistory?null:profiles.find(p=>p.id===hubConversation?.profile)||(legacy&&historyIntent&&profiles.length===1?profiles[0]:null);
+  const active=omitHistory||!historyIntent?null:profiles.find(p=>p.id===hubConversation?.profile);
   if(profiles.length && !active && historyIntent && !omitHistory && !request.signals.includes("hazard")){
-    bubble("Care assistant","Which saved appliance do you mean?");choices([]);
+    bubble("Care assistant","Choose the saved care subject to use, or continue without history.");choices([]);
     for(const p of profiles){const b=node("button",p.name);b.onclick=()=>{hubConversation={...request,profile:p.id};sendHubTurn(text);};$id("quick").append(b);}const skip=node("button","Continue without history");skip.onclick=()=>{hubConversation={...request,skipHistory:true};sendHubTurn(text);};$id("quick").append(skip);return;
   }
-  const ids=active?.id===hubConversation?.profile?hubConversation?.ids:null;
+  const ids=active && active.id===hubConversation?.profile?hubConversation?.ids:null;
   const records=(active?.records||[]).filter(r=>!ids||ids.includes(r.id)).slice(0,8);
   const visits=records.map(r=>({id:r.id,category:request.category,date:r.date,expires:r.expires||"",
     covered:["bearing","filter","pump","motor"].includes(r.covered)?r.covered:"unknown",
@@ -151,6 +152,7 @@ async function sendHubTurn(text){
     if(!resp.ok)throw Error(resp.status===429?"The assistant is at its usage limit. Please try later.":"The assistant could not complete that request. Try again.");
     const a=await resp.json();if(generation!==hubVersion)return;
     hubConversation={...request,ids,profile:active?.id,skipHistory:omitHistory,waiting:a.choices.length>0};
+    const context=$id("contextBar");context.hidden=!active;context.replaceChildren();if(active){context.append(node("span","Using history · "+active.name));const detach=node("button","Remove history");detach.onclick=()=>reset();context.append(detach);}
     bubble("You",text);const card=node("article","");card.className="hub-card hub-answer";
     card.append(node("small",a.mode==="groq"?"Live AI · Care assistant":a.mode==="safety"?"Safety guidance":"Offline demonstration"),node("h3",a.outcome),node("p",a.message));
     const supporting=records.filter(r=>a.evidence.includes(r.id));

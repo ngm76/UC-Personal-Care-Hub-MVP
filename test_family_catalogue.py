@@ -14,6 +14,9 @@ class FamilyCatalogueTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(result.tool,"get_service_options")
                 self.assertEqual(result.evidence,[])
     async def test_scope_and_hazard(self):
+        ambiguous=await hub.advise(hub.RequestData(category="carpenter",signals=["installation","scope_unknown"]),False)
+        self.assertEqual(ambiguous.tool,"clarify")
+        self.assertIn("Wall shelf installation",ambiguous.choices)
         result=await hub.advise(hub.RequestData(category="carpenter",signals=["scope_unknown"]),False)
         self.assertEqual(result.tool,"clarify")
         with patch("continuity.completion") as provider:

@@ -98,11 +98,11 @@ def allowed_tools(d, records):
         return ["get_service_history"]
     if sig <= {"unclear"}:
         return ["clarify"]
+    if "scope_unknown" in sig:
+        return ["clarify"]
     # Explicit installation already specifies the work; do not offer clarification.
     if "installation" in sig and not (sig & {"noise", "low_flow", "leak", "failure", "unclear"}):
         return ["get_service_options"]
-    if "scope_unknown" in sig:
-        return ["clarify"]
     if d.category in FAMILY_OPTIONS and d.category not in ("washer", "purifier"):
         return ["get_service_options"] if "service_request" in sig else ["clarify"]
     if "noise" in sig and "spin" not in sig:
@@ -119,6 +119,8 @@ def decide(d, plan, records, as_of):
         documented = [r for r in records if r.date and r.expires and r.date <= r.expires and r.date <= as_of]
         matching = [r for r in documented if r.covered != "unknown" and r.covered == d.component]
         active = [r for r in matching if as_of <= r.expires]
+        if active and len(active) != len(matching):
+            return "Coverage unknown", "The selected matching records contain both current and expired periods. Confirm which work and original provider apply before arranging another visit.", [r.id for r in matching], []
         if active:
             return "Possible coverage", "The recorded component and dates match. Ask the original provider to review this as a follow-up before requesting paid work. Approval is unconfirmed.", [r.id for r in active], []
         if matching:
@@ -145,6 +147,8 @@ def decide(d, plan, records, as_of):
         return "Outside this catalogue", "I have no verified service match for that request in this bounded catalogue.", [], []
     if d.category == "unknown":
         return "Clarification needed", "Which service do you need? Choose one family or describe a specific task.", [], ["Washing machine", "Water purifier", "AC repair", "Home deep cleaning", "Threading", "Haircut for men", "Electrician consultation", "Home painting consultation"]
+    if d.category == "carpenter" and "scope_unknown" in d.signals:
+        return "Clarification needed", "Is this a wall-mounted shelf, or ceiling mounting or other work? Only the wall shelf example is in the reference catalogue.", [], ["Wall shelf installation", "Ceiling mounting", "Other work"]
     if d.category not in ("washer", "purifier"):
         return "Clarification needed", "What specific work do you need? The reference catalogue does not establish a match for this request yet. You can also browse services.", [], []
     if "noise" in d.signals:

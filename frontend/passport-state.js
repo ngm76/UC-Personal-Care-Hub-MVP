@@ -205,8 +205,16 @@ function submitExternalRecord(e){
   if($id("extExpires").value && (!$id("extDate").value || $id("extExpires").value<$id("extDate").value)){showToast("Set a service date on or before the recorded expiry.");return;}
   if(!name||!work){showToast("Enter a profile and work performed.");return;}
   let profileId;
+  const requested=$id("extCategory")?.value||"";
+  const existing=Object.values(state.appliances).find(p=>p.name.toLowerCase()===name.toLowerCase());
+  const existingKind=existing&&(existing.category||categoryOf(existing.name));
+  if(existing && requested && existingKind!=="unknown" && requested!==existingKind){showToast("This subject has a different service type. Choose a new label for the new subject.");return;}
   if(commit(data=>{
-    const p=profileFor(data,name);profileId=p.id;p.records.push({id:crypto.randomUUID(),date:$id("extDate").value,
+    const p=profileFor(data,name);profileId=p.id;
+    if(requested && (!existing || !p.records.length || existingKind==="unknown")){
+      p.category=requested;p.kind=familyOptions.find(o=>o.id===requested)?.kind||"asset";
+    }
+    p.records.push({id:crypto.randomUUID(),date:$id("extDate").value,
       source:"External customer record",covered:$id("extCovered").value,expires:$id("extExpires").value,providerType:$id("extProvider").value,workPerformed:work,partsRecorded:$id("extParts").value.trim(),
       warrantyFlag:$id("extWarranty").value.trim()||"Not documented.",notes:[$id("extNotes").value.trim(),"Customer-reported provider: "+$id("extProvider").value].filter(Boolean).join(" · ")});
   })){navigateTo("history",profileId);showToast("External record saved.");}

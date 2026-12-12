@@ -32,6 +32,10 @@ export async function verifyHub({evaluate,waitFor,capture,cdp,origin,live=false}
   async function ask(text,expected,tool){
     const index=await evaluate("window.hubEvidence.length");
     await fill("message",text);await evaluate("document.querySelector('#form').requestSubmit()");
+    if(/recent repair|service history/.test(text)){
+      await waitFor("!![...document.querySelectorAll('#quick button')].find(b=>b.textContent==='Washing machine')");
+      await evaluate("[...document.querySelectorAll('#quick button')].find(b=>b.textContent==='Washing machine').click()");
+    }
     await waitFor(`window.hubEvidence.length>${index} && !busy`);
     const entry=await evaluate(`window.hubEvidence[${index}]`);
     assert.equal(entry.status,200,JSON.stringify(entry));assert.equal(entry.outcome,expected);

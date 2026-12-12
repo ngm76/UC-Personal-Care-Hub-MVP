@@ -430,6 +430,7 @@ ${Object.values(state.appliances).map(ac=>`<button onclick="navigateTo('history'
           <div>
             <label class="block text-[11px] font-semibold text-[#59606B] mb-1">Care subject (appliance, area, person-free profile or project)</label>
 <input id="extAppliance" list="knownProfiles" maxlength="80" required value="${escapeHtml(state.appliances[defaultApplianceId]?.name || '')}" class="w-full border rounded-xl p-2.5"><datalist id="knownProfiles">${Object.values(state.appliances).map(p=>'<option value="'+escapeHtml(p.name)+'">').join('')}</datalist>
+            <label for="extCategory">Service type (for a new care subject)</label><select id="extCategory"><option value="">Infer from label / keep existing subject type</option>${familyOptions.map(o=>`<option value="${o.id}">${escapeHtml(o.title)}</option>`).join("")}<option value="other">Other / unknown</option></select>
           </div>
           <div class="grid grid-cols-2 gap-2.5">
             <div>

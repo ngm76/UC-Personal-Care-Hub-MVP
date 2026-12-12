@@ -65,6 +65,14 @@ export async function verifyFamilies({evaluate,waitFor,capture,cdp,origin}){
     console.log("PASS family lifecycle + natural language "+id);
   }
   assert.equal(await visits(),count+6);
+  await go("#ask");
+  await evaluate("document.querySelector('#reset').click()");
+  await evaluate('document.querySelector("#message").value="Carpenter installation";document.querySelector("#form").requestSubmit()');
+  await waitFor("!busy && !!document.querySelector('#thread .hub-answer')");
+  assert.match(await evaluate("document.querySelector('#thread .hub-answer:last-child').innerText"),/Clarification needed/);
+  await clickText("#quick button","Ceiling mounting");
+  await waitFor("!busy && document.querySelectorAll('#thread .hub-answer').length===2");
+  assert.match(await evaluate("document.querySelector('#thread .hub-answer:last-child').innerText"),/Outside this catalogue/);
   await cdp("Page.reload",{});
   await waitFor("document.readyState==='complete' && familyOptions.length===15");
   assert.equal(await visits(),count+6);
