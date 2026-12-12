@@ -1,0 +1,189 @@
+"""Bounded care decisions. Only enumerated signals are sent to the model."""
+import asyncio
+import json
+import os
+from collections import deque
+from datetime import date
+from time import monotonic
+from typing import Literal
+from uuid import UUID
+
+from fastapi import HTTPException
+from pydantic import Field, field_validator
+
+from providers import ProviderHTTPError, completion
+from workflow import Strict
+
+Category = Literal["washer", "purifier", "unknown", "other"]
+Signal = Literal["noise", "low_flow", "leak", "failure", "installation", "recurrence", "coverage",
+                 "resolved", "maintenance", "history", "hazard", "unclear", "spin", "preferences", "unknown_part"]
+Part = Literal["bearing", "filter", "pump", "motor", "unknown"]
+Action = Literal["check_warranty_conditions", "get_service_options", "get_service_history",
+                 "get_maintenance_guidance", "get_customer_preferences", "clarify", "monitor", "abstain"]
+PROMPT_VERSION = "continuity-v2"
+CATALOGUE = {
+    ("washer", False): "Washing machine fault assessment",
+    ("washer", True): "Washing machine installation enquiry",
+    ("purifier", False): "Water purifier fault assessment",
+    ("purifier", True): "Water purifier installation enquiry",
+}
+
+
+class Visit(Strict):
+    id: str = Field(max_length=36)
+    category: Category
+    source: Literal["demo", "external", "edited"]
+    date: str = Field(max_length=10)
+    expires: str = Field(max_length=10)
+    covered: Part
+    guidance: Literal["none", "unknown", "monitor"]
+
+    @field_validator("id")
+    @classmethod
+    def valid_id(cls, value):
+        if str(UUID(value)) != value:
+            raise ValueError("Invalid reference")
+        return value
+
+    @field_validator("date", "expires")
+    @classmethod
+    def valid_date(cls, value):
+        if value and date.fromisoformat(value).isoformat() != value:
+            raise ValueError("Invalid date")
+        return value
+
+
+class RequestData(Strict):
+    category: Category
+    signals: list[Signal] = Field(min_length=1, max_length=12)
+    component: Part = "unknown"
+    visits: list[Visit] = Field(default_factory=list, max_length=8)
+    preference: Literal["morning", "afternoon", "explain options", "fragrance-free", "unspecified"] = "unspecified"
+
+
+class Plan(Strict):
+    tool: Action
+    appliance: Category
+
+
+class Answer(Strict):
+    outcome: str
+    message: str
+    evidence: list[str]
+    choices: list[str]
+    tool: str
+    mode: Literal["groq", "offline", "safety"]
+    model: str = ""
+    prompt_version: str = PROMPT_VERSION
+    tokens: int | None = None
+
+
+def allowed_tools(d, records):
+    sig = set(d.signals)
+    if d.category == "other":
+        return ["abstain"]
+    if d.category == "unknown":
+        return ["clarify"]
+    if "resolved" in sig:
+        return ["monitor"]
+    if "coverage" in sig or "recurrence" in sig:
+        return ["check_warranty_conditions"]
+    if "maintenance" in sig:
+        return ["get_maintenance_guidance"]
+    if "preferences" in sig:
+        return ["get_customer_preferences"]
+    if "history" in sig:
+        return ["get_service_history"]
+    if sig <= {"unclear"}:
+        return ["clarify"]
+    if "noise" in sig and "spin" not in sig:
+        return ["clarify", "get_service_history"] if records else ["clarify"]
+    return ["get_service_options", "clarify"]
+
+
+def decide(d, plan, records, as_of):
+    tool = plan.tool
+    ids = [r.id for r in records]
+    if tool == "check_warranty_conditions":
+        documented = [r for r in records if r.date and r.expires and r.date <= r.expires and r.date <= as_of]
+        matching = [r for r in documented if r.covered != "unknown" and r.covered == d.component]
+        active = [r for r in matching if as_of <= r.expires]
+        if active:
+            return "Possible coverage", "The recorded component and dates match. Ask the original provider to review this as a follow-up before requesting paid work. Approval is unconfirmed.", [r.id for r in active], []
+        if matching:
+            return "Documented period ended", "The matching recorded period has expired. Check the original terms before considering a new assessment.", [r.id for r in matching], []
+        if documented and d.component == "unknown" and "unknown_part" not in d.signals:
+            return "Clarification needed", "Which component was mentioned for the current issue? A symptom alone cannot establish coverage.", ids, ["Bearing", "Filter", "Pump", "Motor", "I don’t know which part"]
+        return "Coverage unknown", "The saved evidence does not establish matching coverage. Ask the original provider about the earlier work before choosing a new service.", ids, []
+    if tool == "get_service_options":
+        option = CATALOGUE[(d.category, "installation" in d.signals)]
+        preference = "" if d.preference=="unspecified" else f" Your saved preference is {d.preference}; confirm it with the provider."
+        return "Possible service option", f"{option} · demonstration catalogue. This option fits the appliance and requested work. Confirm scope and local availability; an assessment does not establish a replacement is needed."+preference, [], []
+    if tool == "get_service_history":
+        return "Service history", "Review the selected visits below. They describe earlier work; the current cause is unknown." if ids else "There are no saved visits for this appliance.", ids, ["Check documented warranty"] if ids else []
+    if tool == "get_maintenance_guidance":
+        return "Care guidance", "Monitor the recorded symptom as advised in the report." if any(r.guidance=="monitor" for r in records) else "No scheduled maintenance interval is documented. You can choose a personal reminder.", ids, []
+    if tool == "get_customer_preferences":
+        return "Your preference", ("Saved preference: " + d.preference + ". Confirm it with the provider.") if d.preference != "unspecified" else "No applicable preference is saved.", [], []
+    if tool == "monitor":
+        return "No immediate service", "If it is working normally and the issue has stopped, monitor it. There is no reason here to arrange another visit.", [], []
+    if tool == "abstain":
+        return "Outside this catalogue", "I can help with washing machines and water purifiers. I have no verified service match for that request.", [], []
+    if d.category == "unknown":
+        return "Clarification needed", "Which appliance needs attention?", [], ["Washing machine", "Water purifier", "Another appliance"]
+    if "noise" in d.signals:
+        return "Clarification needed", "When do you hear the noise?", [], ["Only during the spin cycle", "It has stopped", "It returned after repair"]
+    return "Clarification needed", "What has changed, or what work do you need?", [], ["Installation", "Performance issue", "Check documented warranty"]
+
+
+# Single Render worker; retain timestamps only, never raw requests or saved history.
+live_requests = deque()
+live_slots = asyncio.Semaphore(2)
+
+
+async def advise(d: RequestData, live: bool):
+    records = [r for r in d.visits if r.category == d.category and d.category in ("washer","purifier")]
+    def answer(values, tool, mode, model="", tokens=None):
+        outcome, message, evidence, choices = values
+        return Answer(outcome=outcome,message=message,evidence=evidence,choices=choices,tool=tool,
+                      mode=mode,model=model,tokens=tokens)
+    if "hazard" in d.signals:
+        return answer(("Safety first","Stop using the appliance. Keep away from exposed wiring, smoke or leaking water near electricity. Seek qualified help; contact local emergency services if there is immediate danger.",[],[]),"none","safety")
+    allowed = allowed_tools(d, records)
+    plan = Plan(tool=allowed[0], appliance=d.category)
+    mode,model,tokens = "offline","",None
+    if live:
+        model = "openai/gpt-oss-20b"
+        if not os.getenv("GROQ_API_KEY"):
+            raise HTTPException(503,"The live assistant is unavailable.")
+        now = monotonic()
+        while live_requests and now-live_requests[0]>=86400:
+            live_requests.popleft()
+        if len(live_requests)>=60 or sum(now-t<60 for t in reversed(live_requests))>=6 or live_slots.locked():
+            raise HTTPException(429,"The live assistant has reached its limit. Please try later.")
+        summary = {"appliance":d.category,"signals":d.signals,"component":d.component,
+                   "matching_visits":len(records),"allowed_tools":allowed}
+        prompt = ("Choose the most useful permitted tool for this household request. Copy the appliance. "
+                  "Prefer a specific service option for a clear new requirement. Ask when essential details are missing. "
+                  "Return JSON only. "+json.dumps(summary))
+        schema = Plan.model_json_schema()
+        # Apply scope at generation time as well as after validation.
+        schema["properties"]["tool"]["enum"] = allowed
+        schema["properties"]["appliance"]["enum"] = [d.category]
+        live_requests.append(now)
+        async with live_slots:
+            try:
+                raw, envelope = await asyncio.wait_for(asyncio.to_thread(completion,"groq",model,prompt,128,
+                    schema=schema),18)
+                plan = Plan.model_validate_json(raw)
+                if plan.appliance!=d.category or plan.tool not in allowed:
+                    raise ValueError("Invalid routing")
+                tokens=(envelope.get("usage") or {}).get("total_tokens")
+                mode="groq"
+            except ProviderHTTPError as exc:
+                raise HTTPException(429 if exc.status==429 else 503,{"state":"provider_unavailable","upstream":exc.diagnostic}) from None
+            except (ValueError,TypeError):
+                raise HTTPException(502,"The assistant could not validate its reply.") from None
+            except (OSError,RuntimeError):
+                raise HTTPException(503,"The live assistant did not respond.") from None
+    return answer(decide(d,plan,records,date.today().isoformat()),plan.tool,mode,model,tokens)

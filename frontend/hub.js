@@ -1,0 +1,148 @@
+// Only enumerated service signals leave this care conversation; free text stays on-device.
+const washerVisit = {
+  id:"00000000-0000-4000-8000-000000000044",date:"2026-12-08",source:"Simulated report",
+  workPerformed:"Replaced the drum bearing and tested the spin cycle.",partsRecorded:"Drum bearing",
+  warrantyFlag:"Illustrative part-only cover through 8 March 2027. Provider review required.",
+  covered:"bearing",expires:"2027-03-08",notes:"Monitor for a return of the noise.",
+  details:{category:"Washing machine repair",issue:"Grinding noise during spin",finding:"Wear on the drum bearing",
+    reason:"The bearing was worn during inspection.",reference:"Demo professional W-07",guidance:"Monitor the noise. No scheduled maintenance required."}
+};
+let hubConversation=null,hubVersion=0;
+function resetHubConversation(){hubConversation=null;hubVersion++;}
+window.addEventListener("care-change",()=>{if(hubConversation){reset();}});
+function categoryOf(name){
+  if(/dishwasher/i.test(name))return "other";
+  if(/wash(er|ing machine)|laundry/i.test(name))return "washer";
+  if(/purifier|reverse osmosis|\bro\b/i.test(name))return "purifier";
+  if(/oven|fridge|dryer|another appliance|dishwasher|air condition|\bac\b|painting|plumb/i.test(name))return "other";
+  return "unknown";
+}
+function openWasherReport(){location.hash="care/washer-report";}
+function reportDetails(r){
+  return '<dl class="report-spec">'+Object.entries({"Category":r.details.category,"Reported issue":r.details.issue,
+    "Professional finding":r.details.finding,"Reason for replacement":r.details.reason,"Professional reference":r.details.reference,
+    "Care guidance":r.details.guidance}).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+escapeHtml(v)+'</dd></div>').join("")+'</dl>';
+}
+function washerReportView(){
+  const saved=Object.values(state.appliances).find(p=>p.records.some(v=>v.id===washerVisit.id));
+  const r=saved?saved.records.find(v=>v.id===washerVisit.id):washerVisit;
+  return '<article class="hub-report"><a href="#care">‹ My Care</a><p class="hub-kicker">Completed visit · educational demo</p><h1>Washing machine repair</h1><p>'+escapeHtml(r.date)+' · '+(saved?'Saved on this device':'Ready for review')+'</p><div class="hub-card"><h3>Work performed</h3><p>'+escapeHtml(r.workPerformed)+'</p><p>Recorded part · '+escapeHtml(r.partsRecorded)+'</p>'+reportDetails(r)+'</div><div class="hub-card"><h3>Documented warranty</h3><p>'+escapeHtml(r.warrantyFlag)+'</p><small>Fictional terms for this visit only.</small></div><button class="primary" onclick="saveWasherReport()">'+(saved?'View saved timeline':'Confirm and save report')+'</button></article>';
+}
+function saveWasherReport(){
+  let profile=Object.values(state.appliances).find(p=>p.records.some(r=>r.id===washerVisit.id));
+  if(!profile){
+    const conflict=Object.values(state.appliances).find(p=>p.name.toLowerCase()==="washing machine" && p.category && p.category!=="washer");
+    if(conflict){showToast("An appliance with this label is assigned to a different category. Review it in My Care before saving.");return;}
+    let id;
+    if(!commit(data=>{const p=profileFor(data,"Washing machine");id=p.id;p.records.push(structuredClone(washerVisit));}))return;
+    profile=state.appliances[id];
+  }
+  navigateTo("history",profile.id);
+}
+function planLine(p){
+  const info=[p.reminder?"Reminder · "+p.reminder:"",p.planDate?"Tentative visit · "+p.planDate:"",
+    p.preferredPro?"Preferred · "+p.preferredPro:""].filter(Boolean).join(" / ");
+  return '<button class="hub-row" onclick="editHubPlan(\''+p.id+'\')"><span><b>'+escapeHtml(p.name)+'</b><small>'+escapeHtml(info||"Set a reminder or tentative visit")+'</small></span> ›</button>';
+}
+function hubPlans(){
+  const profiles=Object.values(state.appliances);
+  return '<section class="hub-card"><button class="light" onclick="editAppliance()">Add appliance</button> '+profiles.map(p=>'<button class="light" onclick="editAppliance(\''+p.id+'\')">Manage '+escapeHtml(p.name)+'</button>').join(" ")+'</section><section class="hub-card"><p class="hub-kicker">Personal plans</p><h3>Reminders & preferences</h3>'+
+    (profiles.length?profiles.map(planLine).join(""):'<p>Save a visit to plan care for an appliance.</p>')+'</section>';
+}
+function editAppliance(id=null){
+  const p=state.appliances[id];
+  openInAppModal('<form class="hub-report" id="applianceForm"><h2>'+ (p?'Manage appliance':'Add appliance')+'</h2><label>Appliance label<input id="applianceLabel" required maxlength="80" placeholder="e.g. Kitchen purifier" value="'+escapeHtml(p?.name||"")+'"></label><label>Category<select id="applianceCategory"><option value="washer">Washing machine</option><option value="purifier">Water purifier</option><option value="other">Other appliance</option></select></label><button class="primary">Save appliance</button> '+(p?'<button type="button" id="removeAppliance">Delete appliance and its records</button>':'')+' <button type="button" onclick="closeInAppModal()">Cancel</button></form>');
+  const hasVisits=Boolean(p?.records.length);
+  const category=p?.category||categoryOf(p?.name||"");
+  if(p)$id("applianceCategory").value=category==="unknown"?"other":category;
+  // A profile carrying visits cannot be renamed or reclassified as another appliance.
+  $id("applianceLabel").readOnly=hasVisits;$id("applianceCategory").disabled=hasVisits;
+  if(hasVisits)$id("applianceForm").querySelector("h2").after(node("p","Saved visits keep their original appliance identity."));
+  $id("applianceForm").onsubmit=e=>{
+    e.preventDefault();const name=$id("applianceLabel").value.trim(),kind=$id("applianceCategory").value;
+    if(!name||Object.values(state.appliances).some(item=>item.id!==id&&item.name.toLowerCase()===name.toLowerCase())){showToast("Choose a distinct appliance label.");return;}
+    if(!hasVisits && commit(data=>{const item=data.appliances[id]||profileFor(data,name);item.name=name;item.category=kind;})){render();renderHubOverview();}
+    closeInAppModal();
+  };
+  if(p)$id("removeAppliance").onclick=()=>{
+    if(confirm("Delete this appliance, its visits and its plans from this browser?")&&commit(data=>{delete data.appliances[id];})){
+      closeInAppModal();navigateTo("centre");renderHubOverview();
+    }
+  };
+}
+function editHubPlan(id){
+  const p=state.appliances[id];if(!p)return;
+  const pro=p.records.find(r=>r.id===washerVisit.id)?.details?.reference;
+  openInAppModal('<form id="hubPlanForm" class="hub-report"><h2>'+escapeHtml(p.name)+'</h2><p>Choose dates for yourself. These plans do not reserve a visit or send a notification.</p><label>Reminder date<input type="date" id="hubReminder" value="'+escapeHtml(p.reminder||"")+'"></label><label>Tentative service date<input type="date" id="hubPlanDate" value="'+escapeHtml(p.planDate||"")+'"></label>'+
+    (pro?'<label><input type="checkbox" id="hubPro" '+(p.preferredPro?'checked':'')+'> Prefer '+escapeHtml(pro)+' for a future visit</label>':'')+
+    '<button class="primary">Save plan</button><button type="button" id="clearHubPlan">Clear plan</button><button type="button" onclick="closeInAppModal()">Close</button></form>');
+  function save(clear){
+    if(!commit(data=>{const dest=data.appliances[id];dest.reminder=clear?"":$id("hubReminder").value;
+      dest.planDate=clear?"":$id("hubPlanDate").value;dest.preferredPro=!clear&&$id("hubPro")?.checked?pro:"";}))return;
+    closeInAppModal();render();renderHubOverview();showToast(clear?"Plan cleared.":"Plan saved on this device.");
+  }
+  $id("hubPlanForm").onsubmit=e=>{e.preventDefault();save(false);};$id("clearHubPlan").onclick=()=>save(true);
+}
+function renderHubOverview(){
+  const profiles=Object.values(state.appliances);
+  $id("homeSaved").innerHTML='<h2>Saved appliances</h2>'+(profiles.length?profiles.map(p=>'<button class="hub-row" onclick="navigateTo(\'history\',\''+p.id+'\')"><span><b>'+escapeHtml(p.name)+'</b><small>'+p.records.length+' saved visits</small></span> ›</button>').join(""):'<p class="hub-empty">Your saved appliances will appear here after your first report.</p>')+
+    (profiles.some(p=>p.reminder||p.planDate)?'<h2>Upcoming plans</h2>'+profiles.filter(p=>p.reminder||p.planDate).map(planLine).join(""):"");
+  $id("profileSettings").innerHTML='<div class="hub-card"><h2>Service preferences</h2><p>Choose a timing or communication preference for care advice.</p>'+
+    ['Morning','Afternoon','Explain options first','Fragrance-free products'].map(v=>'<label class="hub-choice"><input type="checkbox" value="'+v+'" '+(state.personalCarePreferences.includes(v)?'checked':'')+'> '+v+'</label>').join("")+
+    '</div><div class="hub-card"><h3>Your saved information</h3><p>Stored in this browser on this device. Use only non-sensitive service details.</p><button class="light" onclick="openExportModal()">Export summary</button> <button class="light" onclick="resetDemoData()">Delete local data</button></div>';
+  $id("profileSettings").querySelectorAll("input").forEach(box=>box.onchange=()=>{
+    commit(data=>{data.personalCarePreferences=data.personalCarePreferences.filter(v=>v!==box.value);
+      if(box.checked)data.personalCarePreferences.push(box.value);});renderHubOverview();
+  });
+}
+function interpretHub(text,prior){
+  const found=categoryOf(text),category=found==="unknown"?prior?.category||"unknown":found;
+  const rules={hazard:/smoke|sparks?|burning smell|electric shock|exposed wir|live wir|smell of gas|bypass|rewire|open.*motor/i,
+    resolved:/working (normally|fine)|no (longer|issue)|has stopped|resolved|no noise/i,installation:/install|new connection/i,
+    noise:/noise|grind|rattl|loud|noisy/i,spin:/spin cycle|only during spin/i,low_flow:/low flow|slow flow|slow.*water|trickl/i,
+    leak:/leak/i,failure:/won.t|not (start|work|dispens)|performance issue|broken/i,coverage:/warranty|cover(age|ed)?\b/i,
+    recurrence:/again|recurr|recur|recent.*repair|repair.*recent|came back|returned/i,history:/history|last.*visit|last.*service|recorded parts/i,
+    maintenance:/maintenance|remind|care guidance/i,preferences:/preference|preferred time/i};
+  let signals=Object.keys(rules).filter(k=>rules[k].test(text));
+  if(/not working (normally|fine)|not resolved|still (noisy|leaking)|stopped working/i.test(text)){
+    signals=signals.filter(v=>v!=="resolved");if(!signals.includes("failure"))signals.push("failure");
+  }
+  if(/washer|washing machine/i.test(text)&&/water purifier/i.test(text))return {category:"unknown",signals:["unclear"],component:"unknown"};
+  const part=text.match(/\b(bearing|pump|filter|motor)s?\b/i)?.[1]?.toLowerCase();
+  const same=prior?.category===category||prior?.category==="unknown";
+  if(same && prior?.waiting)signals=[...new Set([...prior.signals.filter(s=>s!=="unclear"),...signals])];
+  if(/don.t know which part|not sure which part/i.test(text))signals.push("unknown_part");
+  return {category,signals:signals.length?signals:["unclear"],component:part||(same&&prior?.waiting?prior.component:"unknown")||"unknown"};
+}
+async function sendHubTurn(text){
+  if(busy)return;
+  const request=interpretHub(text,hubConversation),profiles=Object.values(state.appliances).filter(p=>(p.category||categoryOf(p.name))===request.category);
+  const active=profiles.find(p=>p.id===hubConversation?.profile)||(profiles.length===1?profiles[0]:null);
+  if(profiles.length>1 && !active){
+    bubble("Care assistant","Which saved appliance do you mean?");choices([]);
+    for(const p of profiles){const b=node("button",p.name);b.onclick=()=>{hubConversation={...request,profile:p.id};sendHubTurn(text);};$id("quick").append(b);}return;
+  }
+  const ids=active?.id===hubConversation?.profile?hubConversation?.ids:null;
+  const records=(active?.records||[]).filter(r=>!ids||ids.includes(r.id)).slice(0,8);
+  const visits=records.map(r=>({id:r.id,category:request.category,date:r.date,expires:r.expires||"",
+    covered:["bearing","filter","pump","motor"].includes(r.covered)?r.covered:"unknown",
+    source:r.source==="External customer record"?"external":r.source==="Customer-edited report"?"edited":"demo",
+    guidance:r.details?.guidance?.startsWith("Monitor")?"monitor":"unknown"}));
+  const pref=state.personalCarePreferences.find(v=>["Morning","Afternoon","Explain options first","Fragrance-free products"].includes(v));
+  busy=true;const generation=hubVersion;
+  pending=null;$id("retry").hidden=true;$id("status").textContent="Checking your care context…";$id("send").disabled=true;
+  try{
+    const resp=await fetch((window.API_ORIGIN||"")+"/api/continuity",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({...request,visits,preference:({"Morning":"morning","Afternoon":"afternoon","Explain options first":"explain options","Fragrance-free products":"fragrance-free"})[pref]||"unspecified"}),signal:AbortSignal.timeout(21000)});
+    if(!resp.ok)throw Error(resp.status===429?"The assistant is at its usage limit. Please try later.":"The assistant could not complete that request. Try again.");
+    const a=await resp.json();if(generation!==hubVersion)return;
+    hubConversation={...request,ids,profile:active?.id,waiting:a.choices.length>0};
+    bubble("You",text);const card=node("article","");card.className="hub-card hub-answer";
+    card.append(node("small",a.mode==="groq"?"Live AI · Care assistant":a.mode==="safety"?"Safety guidance":"Offline demonstration"),node("h3",a.outcome),node("p",a.message));
+    const supporting=records.filter(r=>a.evidence.includes(r.id));
+    supporting.forEach(r=>card.append(node("p",r.date+" · "+r.source+" · "+r.workPerformed)));
+    const brief=node("button","Review service brief");brief.className="light";brief.onclick=()=>{setBrief([["Request",text],["Next step",a.message],...supporting.map(r=>[r.date||"Undated visit",r.source+" · "+r.workPerformed])]);$id("brief").showModal();};
+    card.append(brief);$id("thread").append(card);choices(a.choices);message.value="";statusLine.textContent="";card.scrollIntoView({block:"nearest"});
+  }catch(err){if(generation===hubVersion){pending={path:"hub",question:text};statusLine.textContent=err.message;$id("retry").hidden=false;}}
+  finally{busy=false;$id("send").disabled=false;}
+}

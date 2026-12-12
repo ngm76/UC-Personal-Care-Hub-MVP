@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
+from continuity import Answer as CareAnswer, RequestData, advise
 from providers import ProviderHTTPError
 from synthetic_tools import Evaluation, ToolResult, evaluate
 from care import Guidance, History, Inquiry, MockCare, Note, Report, Summary, operate
@@ -36,6 +37,10 @@ class MockReply(Reply):
 
 @app.get("/api/health")
 async def health():
+    if os.getenv("HUB_LIVE_ENABLED") == "1":
+        if not os.getenv("GROQ_API_KEY", "").strip():
+            raise HTTPException(503, "Live care is enabled but its server credential is missing.")
+        return {"status": "ready", "mode": "mock", "continuity": "groq"}
     return {"status": "ready", "mode": "mock"}
 
 
@@ -140,6 +145,15 @@ async def evaluate_fixture(request: Request):
         raise evaluation_error(503, "provider_unavailable") from None
     except (ValueError, TypeError):
         raise evaluation_error(502, "invalid_provider_response") from None
+
+
+continuity_requests = deque()
+
+
+@app.post("/api/continuity", response_model=CareAnswer)
+async def continuity(request: Request):
+    data = await read_input(request, RequestData, 8192, continuity_requests, 50)
+    return await advise(data, os.getenv("HUB_LIVE_ENABLED") == "1")
 
 
 app.mount("/", StaticFiles(directory=Path(__file__).parent / "frontend", html=True))

@@ -164,18 +164,20 @@ function saveReportToCareCentre(){
 function viewWithoutSaving(){state.showAiSimulator=true;state.draftReport=newDraft();state.editingReport=false;navigateTo("centre");showToast("Draft discarded. No report saved.");}
 function editRecord(profileId,id){
   const r=state.appliances[profileId].records.find(r=>r.id===id);
-  const fields=[["date","Service date"],["workPerformed","Work performed"],["partsRecorded","Parts"],["warrantyFlag","Warranty"],["notes","Visit notes"]];
-  openInAppModal(`<form id="recordForm" class="p-4 space-y-3"><h3 class="font-bold">Edit saved record</h3>${fields.map(([key,label])=>`<label class="block text-xs">${label}<input class="w-full border rounded-lg p-2" id="field-${key}" type="${key==="date"?"date":"text"}" maxlength="1200" ${(key==="workPerformed")?"required":""} value="${escapeHtml(r[key])}"></label>`).join("")}<button class="bg-black text-white p-2 rounded-lg">Save changes</button> <button type="button" onclick="closeInAppModal()">Cancel</button></form>`);
+  const fields=[["date","Service date"],["workPerformed","Work performed"],["partsRecorded","Parts"],["warrantyFlag","Warranty"],["notes","Visit notes"],["covered","Covered component (bearing, filter, pump, motor or unknown)"],["expires","Documented expiry (optional)"]];
+  openInAppModal(`<form id="recordForm" class="p-4 space-y-3"><h3 class="font-bold">Edit saved record</h3>${fields.map(([key,label])=>`<label class="block text-xs">${label}<input class="w-full border rounded-lg p-2" id="field-${key}" type="${["date","expires"].includes(key)?"date":"text"}" maxlength="1200" ${(key==="workPerformed")?"required":""} value="${escapeHtml(r[key]||"")}"></label>`).join("")}<button class="bg-black text-white p-2 rounded-lg">Save changes</button> <button type="button" onclick="closeInAppModal()">Cancel</button></form>`);
   $id("recordForm").onsubmit=e=>{e.preventDefault();if(commit(data=>{
     const dest=data.appliances[profileId].records.find(v=>v.id===id);
     for(const [k] of fields)dest[k]=$id("field-"+k).value.trim();
+    if(!["bearing","filter","pump","motor"].includes(dest.covered))dest.covered="unknown";
+    if(dest.expires && (!dest.date || dest.expires<dest.date))throw Error("Invalid expiry");
     if(!dest.workPerformed)throw Error("Empty work");
     if(dest.source!=="External customer record")dest.source="Customer-edited report";
   })){closeInAppModal();render();}};
 }
 function removeRecord(profileId,id){
   if(!confirm("Remove this visit from local history?"))return;
-  if(commit(data=>{const p=data.appliances[profileId];p.records=p.records.filter(r=>r.id!==id);})){render();}
+  if(commit(data=>{const p=data.appliances[profileId];p.records=p.records.filter(r=>r.id!==id);if(id===washerVisit.id)delete p.preferredPro;})){render();}
 }
 async function refreshAiHistorySummary(){
   const data=selectedHistory(), generation=++revision;
@@ -200,11 +202,12 @@ async function draftExternal(button){
 function submitExternalRecord(e){
   e.preventDefault();
   const name=$id("extAppliance").value.trim(), work=$id("extWork").value.trim();
+  if($id("extExpires").value && (!$id("extDate").value || $id("extExpires").value<$id("extDate").value)){showToast("Set a service date on or before the recorded expiry.");return;}
   if(!name||!work){showToast("Enter a profile and work performed.");return;}
   let profileId;
   if(commit(data=>{
     const p=profileFor(data,name);profileId=p.id;p.records.push({id:crypto.randomUUID(),date:$id("extDate").value,
-      source:"External customer record",workPerformed:work,partsRecorded:$id("extParts").value.trim(),
+      source:"External customer record",covered:$id("extCovered").value,expires:$id("extExpires").value,providerType:$id("extProvider").value,workPerformed:work,partsRecorded:$id("extParts").value.trim(),
       warrantyFlag:$id("extWarranty").value.trim()||"Not documented.",notes:[$id("extNotes").value.trim(),"Customer-reported provider: "+$id("extProvider").value].filter(Boolean).join(" · ")});
   })){navigateTo("history",profileId);showToast("External record saved.");}
 }

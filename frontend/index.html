@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#faf9f6"><title>Home · Care Assistant</title><link rel="stylesheet" href="./customer.css"><script defer src="./config.js"></script><script defer src="./workspace-config.js"></script><link rel="stylesheet" href="./passport.css"><script defer src="./passport-state.js"></script><script defer src="./passport-ui.js"></script><script defer src="./workspace.js"></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#faf9f6"><title>Home · Care Assistant</title><link rel="stylesheet" href="./customer.css"><script defer src="./config.js"></script><script defer src="./workspace-config.js"></script><link rel="stylesheet" href="./passport.css"><script defer src="./passport-state.js"></script><script defer src="./hub.js"></script><script defer src="./passport-ui.js"></script><script defer src="./workspace.js"></script></head>
 <body>
-<header><div class="bar"><a class="brand" href="#home"><b class="logo" data-icon="home"></b>Care Assistant</a><nav aria-label="Primary navigation"><a href="#home" data-icon="home">Home</a><a href="#ask" data-icon="spark">Ask AI</a><a href="#care" data-icon="layers">My Care</a></nav><small class="academic">Independent academic prototype · Offline mock</small></div></header>
+<header><div class="bar"><a class="brand" href="#home"><b class="hub-logo">UC</b>Personal Care Hub</a><nav aria-label="Primary navigation"><a href="#home" data-icon="home">Home</a><a href="#care" data-icon="layers">My Care</a><a href="#ask" data-icon="spark">Ask AI</a><a href="#profile" data-icon="person">Profile</a></nav><small class="academic">Independent educational prototype</small></div></header>
 <main>
 <section id="home" class="page">
-<h1 class="home-title">Your care centre</h1>
-<article class="visit-preview"><div class="visit-meta"><span>Completed service</span><span class="source-pill">Fictional visit</span></div>
-<h2>Living room AC</h2><p class="visit-date">11 Dec 2026</p><p>Filters cleaned and capacitor replaced. Review the completed visit and choose what to save.</p>
-<button class="primary" id="openExample" type="button" onclick="openExampleVisit()">Review service report</button></article>
-<h2>Ask about a service</h2><div><form id="discover" class="discover"><label class="sr" for="discovery">Describe a fictional service requirement</label><i data-icon="search"></i><input id="discovery" required maxlength="400" placeholder="What would you like help with?"><button aria-label="Ask the Service Advisor" data-icon="arrow"></button></form></div>
+<div class="hub-hero"><span class="hub-kicker">Personal home centre</span><h1>Care for your home.</h1><p>Find your next step with your service history in hand.</p>
+<form id="discover" class="discover"><label class="sr" for="discovery">Describe your service need</label><input id="discovery" required maxlength="400" placeholder="What needs attention?"><button data-icon="arrow" aria-label="Ask AI"></button></form></div>
+<h2>Recent service</h2><article class="hub-card report-notice"><span class="hub-kicker">Demo · completed visit</span><div class="appliance-tile" data-icon="washer" aria-hidden="true"></div><h3>Your service report is ready</h3><p>Washing machine · Drum bearing repair</p><button class="primary" id="washerReport" onclick="openWasherReport()">Review report</button></article>
+<div id="homeSaved"></div>
 <h2>Explore services</h2><div class="services" id="services"></div>
 <a class="care-preview" href="#care"><i class="round" data-icon="layers"></i><span><small class="overline">My Care Centre</small><strong>A place for your care records</strong><span>Review a fictional report or return to saved profiles.</span></span><i data-icon="chevron"></i></a>
 </section>
+<section id="profile" class="page" hidden><p class="hub-kicker">Your space</p><h1>Profile</h1><div id="profileSettings"></div></section>
 <section id="ask" class="page chatpage" hidden><div class="screen-heading"><div class="round purple" data-icon="spark"></div><div><p class="overline">Ask AI</p><h1>Service Advisor</h1></div><button id="reset" class="light" type="button">Start over</button></div>
 <div class="chatbox"><div id="contextBar" hidden></div><div id="thread" role="log" aria-label="Service Advisor conversation" aria-live="polite"></div>
 <section id="answer" hidden aria-label="Service recommendation"><p class="overline">Potential service category</p><h2 id="answerTitle"></h2><p id="category"></p><div id="reason"></div><div class="fit"><b>What needs confirmation</b><p id="fit"></p><small id="uncertainty"></small></div><b>Next step</b><p id="step"></p><details><summary>Catalogue evidence</summary><p id="scope"></p><small id="source"></small></details>
@@ -20,9 +20,9 @@
 <fieldset id="feedback"><legend>Was this useful?</legend><button data-vote="helpful">Helpful</button><button data-vote="unhelpful">Not helpful</button></fieldset></section>
 <div id="quick" aria-label="Suggested replies"></div>
 <form id="form"><label class="sr" for="message">Your message to the Service Advisor</label><textarea id="message" required maxlength="400" rows="1" placeholder="Describe your request…" aria-describedby="privacy"></textarea><button type="submit" id="send" data-icon="arrow" aria-label="Send message"></button></form>
-<p class="small" id="privacy">Try fictional details only. Leave out names and addresses.</p><output id="status" role="status"></output><button id="retry" class="light" hidden>Retry message</button></div></section>
+<p class="small" id="privacy">Describe the appliance only. Leave out contact, address and health details.</p><output id="status" role="status"></output><button id="retry" class="light" hidden>Retry message</button></div></section>
 <section id="care" class="page care-ui" hidden><p id="storageNotice" role="alert"></p><div id="appRoot"></div></section>
-<section id="evaluator" class="page care-ui" hidden><h1>Evaluator tools</h1><div class="flex flex-wrap gap-2">
+<section id="evaluator" class="page care-ui" hidden><button id="openExample" onclick="openExampleVisit()">Review fictional AC visit</button><h1>Evaluator tools</h1><div class="flex flex-wrap gap-2">
       <button data-jump="report" onclick="navigateTo('report')" class="eval-pill px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors">1. Service Report</button>
       <button data-jump="centre" onclick="navigateTo('centre')" class="eval-pill px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors">2. My Care Centre</button>
       <button data-jump="history" onclick="jumpProfile('history')" class="eval-pill px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors">3. Appliance History</button>

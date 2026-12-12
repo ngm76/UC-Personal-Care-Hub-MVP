@@ -52,3 +52,15 @@ body { width: min(100%, var(--app-width)); margin-inline: auto; }
 }
 #inAppModalContent, #guardrailsModal > div { max-width: min(100%, calc(var(--app-width) - 24px)); }
 #toastContainer { width: min(90%, calc(var(--app-width) - 32px)); }
+
+:root{--ink:#201c29;--purple:#5f4294;--lilac:#efe9f9;--line:#e6e2eb;background:#f0eef2}
+body{background:#fbfafc;min-height:100dvh}
+.bar{gap:.65rem}.brand{letter-spacing:-.045em}.hub-logo{font-size:15px;letter-spacing:-.13em;background:#211e26;color:white;display:grid;place-items:center;border-radius:9px;width:32px;height:32px;padding-right:2px}
+.academic{max-width:95px;font-size:10px}.bar nav a{width:24%;min-height:44px;justify-content:center}
+.hub-hero{border-radius:20px;background:radial-gradient(ellipse at 110% -30%,#e2d7fb 0%,transparent 56%),#f1edf7;padding:24px 18px 16px;border:1px solid #e6ddf0}.hub-kicker,.hub-answer>small{display:block;color:#654482;font-size:11px;line-height:1.5;letter-spacing:.08em;text-transform:uppercase;font-weight:700}
+.hub-hero h1{font-size:clamp(31px,8vw,39px);line-height:1.07;letter-spacing:-.06em;margin:14px 0 8px}.hub-hero>p,.hub-card>p{font-size:14px;color:#57505f;line-height:1.5}.hub-hero .discover{position:static;width:100%;margin-top:18px;display:flex;background:white}.discover input{min-width:0}
+.hub-card,.hub-row,.hub-empty{background:white;border:1px solid var(--line);border-radius:15px;padding:16px;margin:10px 0}
+.hub-card h2,.hub-card h3,.hub-report h2{letter-spacing:-.035em;margin:7px 0}.hub-card h3{font-size:19px}.hub-card p{margin:7px 0 13px}.report-notice{min-height:170px}.appliance-tile{float:right;margin:8px 0 5px 8px;width:50px;height:58px;background:#eee9f4;border-radius:12px;display:grid;place-items:center;color:#67547c}.appliance-tile svg{width:31px;height:34px}
+.hub-row{display:flex;width:100%;align-items:center;justify-content:space-between;text-align:left;font-size:15px}.hub-row small{display:block;color:#635c6b;font-size:12px;margin-top:3px}.hub-empty,.hub-report>p{color:#655e69;font-size:14px}
+#homeSaved h2,.page>h2{font-size:20px;letter-spacing:-.04em;margin:25px 0 10px}.hub-report{padding:18px}.hub-report>a{font-size:13px;color:#664c82}.hub-report>.hub-kicker{margin-top:20px}.hub-report label,.hub-choice{display:block;margin:12px 0;font-size:14px}.hub-report input[type=date]{display:block;width:100%;border:1px solid var(--line);border-radius:9px;padding:10px}
+.hub-report button,.hub-card button{min-height:42px}.report-spec{margin:10px 0;display:grid;gap:10px}.report-spec dt{font-size:11px;color:#6e6478;font-weight:650}.report-spec dd{margin:1px 0;font-size:14px}.hub-answer{overflow-wrap:anywhere}.hub-answer section{margin:10px 0}#profile h1{font-size:31px;letter-spacing:-.045em}

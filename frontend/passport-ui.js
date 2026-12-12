@@ -378,6 +378,8 @@ ${Object.values(state.appliances).map(ac=>`<button onclick="navigateTo('history'
                   </div>
 
                   <p class="text-xs text-[#111111] mt-2 leading-relaxed">${escapeHtml(rec.workPerformed)}</p>
+                  ${rec.details?reportDetails(rec):""}
+                  ${rec.expires?'<p>Recorded expiry · '+escapeHtml(rec.expires)+' · '+escapeHtml(rec.covered)+'</p>':""}
 
                   ${rec.partsRecorded ? `<p class="text-[11px] text-[#59606B] mt-1">${escapeHtml(rec.partsRecorded)}</p>` : ''}
 
@@ -451,7 +453,7 @@ ${Object.values(state.appliances).map(ac=>`<button onclick="navigateTo('history'
             <label class="block text-[11px] font-semibold text-[#59606B] mb-1">Parts (optional)</label>
             <input id="extParts" maxlength="1200" type="text" placeholder="e.g., No bill or warranty card" class="w-full rounded-xl border border-gray-200 p-2.5 text-xs text-[#111111]" />
           </div>
-          <label for="extWarranty">Warranty (optional)</label><input id="extWarranty" class="w-full border rounded-xl p-2.5" maxlength="1200"><label for="extNotes">Other notes (optional)</label><input id="extNotes" maxlength="1000" class="w-full border rounded-xl p-2.5"><div class="pt-1 flex gap-2">
+          <label for="extCovered">Covered component (if documented)</label><select id="extCovered"><option>unknown</option><option>bearing</option><option>filter</option><option>pump</option><option>motor</option></select><label for="extExpires">Documented expiry (optional)</label><input type="date" id="extExpires"><label for="extWarranty">Warranty (optional)</label><input id="extWarranty" class="w-full border rounded-xl p-2.5" maxlength="1200"><label for="extNotes">Other notes (optional)</label><input id="extNotes" maxlength="1000" class="w-full border rounded-xl p-2.5"><div class="pt-1 flex gap-2">
             <button type="button" onclick="closeInAppModal()" class="flex-1 py-2.5 rounded-xl border border-gray-200 text-xs font-semibold text-[#59606B]">Cancel</button>
             <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#111111] text-white text-xs font-semibold">Save record</button>
           </div>
@@ -481,7 +483,7 @@ ${Object.values(state.appliances).map(ac=>`<button onclick="navigateTo('history'
             `).join('')}
           </div>
           <button class="border rounded-xl p-2" onclick="startCareChat('personal')">Ask about my preferences</button><form onsubmit="addPreference(event)" class="flex gap-2 pt-1">
-            <input id="newPrefInput" maxlength="150" type="text" placeholder="Add preference (e.g., Short appointment)" class="flex-1 rounded-xl border border-gray-200 px-3 py-2 text-xs text-[#111111]" />
+            <select id="newPrefInput" aria-label="Service preference"><option>Explain options first</option><option>Morning</option><option>Afternoon</option><option>Fragrance-free products</option></select>
             <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#111111] text-white text-xs font-semibold">Add</button>
           </form>
           <p class="text-[11px] text-[#59606B]">Preferences do not guarantee product or professional availability.</p>
@@ -535,6 +537,9 @@ ${Object.values(state.appliances).map(ac=>`<button onclick="navigateTo('history'
         root.innerHTML = renderScreenReport();
       } else if (state.activeScreen === 'centre') {
         root.innerHTML = renderScreenCentre();
+        root.insertAdjacentHTML("beforeend",hubPlans());
+      } else if (state.activeScreen === 'washer-report') {
+        root.innerHTML=washerReportView();
       } else if (state.activeScreen === 'history') {
         root.innerHTML = renderScreenHistory();
       }

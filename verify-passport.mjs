@@ -78,7 +78,7 @@ export async function verifyPassport({evaluate,waitFor,capture,cdp,origin,size})
   assert.ok(!JSON.stringify(await saved()).includes("Failed save"));await run("Storage.prototype.setItem=window.originalWrite;closeInAppModal()");
   const beforeExample = await saved();
   await textButton("Home");
-  await click("#openExample");
+  await click('footer a[href="#evaluator"]');await waitFor("!document.querySelector('#evaluator').hidden");await click("#openExample");
   await click(".visit-fields summary");
   await fill("profileName","Kitchen oven");
   await click("#includeHistory");
@@ -100,7 +100,7 @@ export async function verifyPassport({evaluate,waitFor,capture,cdp,origin,size})
   await reload();
   for(let visit=0;visit<2;visit++){
     await textButton("Home");
-    await click("#openExample");
+    await click('footer a[href="#evaluator"]');await waitFor("!document.querySelector('#evaluator').hidden");await click("#openExample");
     await waitFor("state.activeScreen==='history'");
     assert.equal(await evaluate("document.querySelectorAll('.visit-selection').length"),3);
   }

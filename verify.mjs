@@ -1,3 +1,4 @@
+import {verifyHub} from "./verify-hub.mjs";
 import {verifyPassport} from "./verify-passport.mjs";
 // Run with the project virtual environment active. Edge is used only for UI verification.
 import assert from "node:assert/strict";
@@ -8,7 +9,8 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 const origin = "http://127.0.0.1:18765";
-const server = spawn(process.env.PYTHON || "python", ["-m", "uvicorn", "app:app", "--port", "18765"], {stdio:"inherit"});
+const liveCheck = process.env.HUB_VERIFY_LIVE === "1" && process.env.HUB_LIVE_ENABLED === "1";
+const server = spawn(process.env.PYTHON || "python", ["-m", "uvicorn", "app:app", "--port", "18765"], {stdio:"inherit",env:{...process.env,HUB_LIVE_ENABLED:liveCheck?"1":"0"}});
 let browser;
 async function ready(url) {
   for (let i = 0; i < 100; i++) {
@@ -18,7 +20,7 @@ async function ready(url) {
   throw Error("Readiness timed out: " + url);
 }
 try {
-  assert.deepEqual(await ready(origin + "/api/health"), {status:"ready",mode:"mock"});
+  assert.deepEqual(await ready(origin + "/api/health"), {status:"ready",mode:"mock",...(liveCheck?{continuity:"groq"}:{})});
   for(const [fixture,tool,result] of [["count-example","count_words",3],["uppercase-example","uppercase","SILVER LEAF"]]){
     const response=await fetch(origin+"/api/evaluate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fixture})});
     assert.equal(response.status,200);
@@ -64,9 +66,10 @@ try {
     const [width,height]=sizes[size];
     await cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:size==="mobile"});
   }
-  async function capture(screen,size) {
+  async function capture(screen,size,selector) {
     await resize(size);
-    await evaluate("window.scrollTo(0,0)");
+    if(selector)await evaluate(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:"center"})`);
+    else await evaluate("window.scrollTo(0,0)");
     await delay(140);
     assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
     const layout=await evaluate(`(() => {
@@ -83,12 +86,18 @@ try {
     }
   }
   await waitFor("document.readyState==='complete' && document.querySelectorAll('.service').length===3");
+  await verifyHub({evaluate,waitFor,capture,cdp,origin,live:liveCheck});
+  if(liveCheck){
+    await cdp("Browser.close",{}).catch(()=>{});socket.close();
+  }else{
+  await cdp("Page.navigate",{url:origin});
+  await waitFor("document.readyState==='complete' && document.querySelectorAll('.service').length===3");
   for(const size of Object.keys(sizes)) await capture("home",size);
-  await evaluate("document.querySelectorAll('nav a')[2].click()");
+  await evaluate("document.querySelector('nav a[href=\"#care\"]').click()");
   await waitFor("document.querySelector('#appRoot')?.textContent.includes('Your home and personal care')");
   for(const size of Object.keys(sizes)){
     await resize(size);
-    assert.deepEqual(await evaluate("[...document.querySelectorAll('nav a')].map(a=>a.textContent)"),["Home","Ask AI","My Care"]);
+    assert.deepEqual(await evaluate("[...document.querySelectorAll('nav a')].map(a=>a.textContent)"),["Home","My Care","Ask AI","Profile"]);
     await verifyPassport({evaluate,waitFor,capture,cdp,origin,size});
     console.log("PASS integrated care workflow at "+size);
   }
@@ -139,9 +148,10 @@ try {
       await waitFor("document.querySelector('#quick button')?.textContent==='Only during the spin cycle'");
       await capture("washer-follow-up","mobile");
       await evaluate("document.querySelector('#quick button').click()");
-      await waitFor("!document.querySelector('#answer').hidden");
-      assert.ok((await evaluate("document.querySelector('#step').textContent")).includes("error code"));
+      await waitFor("document.querySelector('.hub-answer:last-child')?.innerText.includes('Washing machine fault assessment')");
+      await evaluate("document.querySelector('.hub-answer:last-child button').click()");
       assert.ok((await evaluate("document.querySelector('#summary').value")).includes("Only during the spin cycle"));
+      await evaluate("document.querySelector('#closeBrief').click()");
       await capture("washer-guidance","desktop");
     }
     await evaluate("location.hash='home'");
@@ -177,6 +187,7 @@ try {
   for(let i=0;i<6;i++) assert.equal(await post('{"fixture":"synthetic-ping"}'),200);
   assert.equal(await post('{"fixture":"synthetic-ping"}'),429);
   console.log("PASS health, malformed JSON, invalid fixture, extra field, size, media type, request limit");
+  }
 } finally {
   browser?.kill();
   server.kill();

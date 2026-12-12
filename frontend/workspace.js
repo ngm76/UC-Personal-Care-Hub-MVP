@@ -29,11 +29,11 @@ let session=null, busy=false, pending=null;
 const message=$("#message"), statusLine=$("#status");
 function route() {
   const [section, detail, profileId]=location.hash.slice(1).split("/");
-  const name=["ask","care","evaluator"].includes(section)?section:"home";
+  const name=["ask","care","profile","evaluator"].includes(section)?section:"home";
   $("#openExample").textContent=Object.values(state.appliances).some(p=>p.records.some(r=>r.id===exampleVisitId))?"View saved timeline":"Review service report";
   closeInAppModal();
   if(name==="care"){
-    state.activeScreen=["report","personal"].includes(detail)?detail:"centre";
+    state.activeScreen=["report","personal","washer-report"].includes(detail)?detail:"centre";
     if(detail==="history" && state.appliances[profileId]){
       if(profileId!==state.selectedApplianceId){selection.clear();state.aiHistorySummary={};}
       state.selectedApplianceId=profileId;state.activeScreen="history";
@@ -44,7 +44,8 @@ function route() {
   document.querySelectorAll("nav a").forEach(el => {
     if (el.hash === "#"+name) el.setAttribute("aria-current","page"); else el.removeAttribute("aria-current");
   });
-  document.title = ({ask:"Ask AI",care:"My Care",home:"Home",evaluator:"Evaluator tools"})[name]+" · Care Assistant";
+  renderHubOverview();
+  document.title = ({ask:"Ask AI",care:"My Care",home:"Home",evaluator:"Evaluator tools",profile:"Profile"})[name]+" · UC Personal Care Hub";
   window.scrollTo(0,0);
 }
 window.addEventListener("hashchange",route); route();
@@ -62,12 +63,12 @@ function choices(options) {
 }
 function reset() {
   $("#ask").classList.remove("context-chat");$("#contextBar").hidden=true;
-  $("#ask h1").textContent="Service Advisor";message.placeholder="Describe your request…";
-  careContext=null; session=null; pending=null; statusLine.textContent="";
+  $("#ask h1").textContent="Care assistant";message.placeholder="Describe your request…";
+  resetHubConversation();careContext=null; session=null; pending=null; statusLine.textContent="";
   $("#answer").hidden=true; $("#feedback").hidden=false; $("#retry").hidden=true;
   $("#brief").close(); $("#copyStatus").textContent=""; $("#form").hidden=false; $("#summary").value=""; message.value="";
   $("#thread").replaceChildren(); choices([]);
-  bubble("Service Advisor","What would you like help with? Tell me about the item and the work you have in mind.");
+  bubble("Service Advisor","What do you need help with? I can use saved washing machine or water purifier visits to check care options.");
 }
 reset();
 function start(text,submit) {
@@ -149,7 +150,7 @@ async function transmit(path,payload) {
       $("#feedback").hidden=true;statusLine.textContent="Thank you. Feedback received.";return;
     }
     if(data.mode!=="mock" || !data.session || !data.answer)throw Error("Couldn’t read the reply. Try again.");
-    const a=data.answer; statusLine.textContent="";choices([]);message.value="";
+    const a=data.answer; statusLine.textContent="Demonstration catalogue · offline guidance";choices([]);message.value="";
     session=data.session;
     bubble("You",payload.message);
     let latest;
@@ -170,6 +171,13 @@ function startCareChat(mode){
   if(busy){showToast("Wait for the current reply first.");return;}
   const history=mode==="history";
   if(history && !selection.size)selection=new Set(state.appliances[state.selectedApplianceId].records.slice(0,20).map(r=>r.id));
+  if(history && ["washer","purifier"].includes((state.appliances[state.selectedApplianceId].category||categoryOf(state.appliances[state.selectedApplianceId].name)))){
+    const id=state.selectedApplianceId, ids=[...selection];
+    closeInAppModal();reset();location.hash="ask";route();
+    hubConversation={category:state.appliances[id].category||categoryOf(state.appliances[id].name),profile:id,ids,signals:[],component:"unknown"};
+    $("#thread").replaceChildren();bubble("Care assistant","Using the selected visits for "+state.appliances[id].name+". What would you like to check?");
+    choices(["Warranty information","Last selected visit","Care guidance"]);return;
+  }
   const data=history?selectedHistory():{profile:"Personal care",records:[],preferences:state.personalCarePreferences.slice()};
   if(history?!data.records.length:!data.preferences.length){showToast(history?"Select a visit to ask about.":"Save a preference first.");return;}
   closeInAppModal();reset();careContext=data;location.hash="ask";route();
@@ -207,11 +215,11 @@ async function sendCare(question){
     if(careContext===context){pending={path:"care",question};statusLine.textContent=error.message;$("#retry").hidden=false;}
   }finally{busy=false;}
 }
-function sendTurn(text){if(!text.trim()||busy)return;message.value=text;if(careContext){sendCare(text.trim());return;}transmit("turn",{message:text.trim(),session});}
+function sendTurn(text){if(!text.trim()||busy)return;message.value=text;if(careContext){sendCare(text.trim());return;}if(session || (!hubConversation && categoryOf(text)==="unknown" && /curtain|garden bench|cleaning|clean my floor/i.test(text))){transmit("turn",{message:text.trim(),session});return;}sendHubTurn(text.trim());}
 $("#form").onsubmit=e=>{e.preventDefault();sendTurn(message.value);};
 message.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("#form").requestSubmit();}};
 message.oninput=()=>{if(pending?.path==="turn"){pending=null;$("#retry").hidden=true;statusLine.textContent="";}};
-$("#retry").onclick=()=>{if(pending?.path==="care")sendCare(pending.question);else if(pending)transmit(pending.path,pending.payload);};
+$("#retry").onclick=()=>{if(pending?.path==="hub")sendHubTurn(pending.question);else if(pending?.path==="care")sendCare(pending.question);else if(pending)transmit(pending.path,pending.payload);};
 $("#reset").onclick=()=>{reset();message.placeholder="Describe your request…";message.focus();};
 $("#copy").onclick=async()=>{try{await navigator.clipboard.writeText($("#summary").value);$("#copyStatus").textContent="Service brief copied.";}
 catch{$("#summary").focus();$("#summary").select();$("#copyStatus").textContent="Summary selected. Use your device’s Copy command.";}};
