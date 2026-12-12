@@ -102,7 +102,7 @@ function renderHubOverview(){
 function interpretHub(text,prior){
   const found=categoryOf(text),category=found==="unknown"?prior?.category||"unknown":found;
   const detected=familyMatches(text);
-  if(detected.length>1)return {category:"unknown",signals:["unclear"],component:"unknown"};
+
   const rules={hazard:/smoke|sparks?|burning smell|electric shock|exposed wir|live wir|smell of gas|bypass|rewire|open.*motor/i,
     resolved:/working (normally|fine)|no (longer|issue)|has stopped|resolved|no noise/i,installation:/install|new connection/i,
     noise:/noise|grind|rattl|loud|noisy/i,spin:/spin cycle|only during spin/i,low_flow:/low flow|slow flow|slow.*water|trickl/i,
@@ -110,6 +110,9 @@ function interpretHub(text,prior){
     recurrence:/again|recurr|recur|recent.*repair|repair.*recent|came back|returned/i,history:/history|last.*visit|last.*service|recorded parts/i,
     maintenance:/maintenance|remind|care guidance/i,preferences:/preference|preferred time/i};
   let signals=Object.keys(rules).filter(k=>rules[k].test(text));
+  if(signals.includes("hazard"))return {category:"unknown",signals:["hazard"],component:"unknown"};
+  if(detected.length>1)return {category:"unknown",signals:["unclear"],component:"unknown"};
+  if(/medical|injur(?:y|ed)|pregnan|allerg|diagnos|pain relief|chest pain/i.test(text) && ["women_grooming","women_spa","men_grooming","men_massage"].includes(category))return {category:"other",signals:["unclear"],component:"unknown"};
   if(detected.length===1 && explicitFamilyRequest(category,text))signals.push("service_request");
   if(category==="carpenter" && !/wall.*shelf|shelf.*wall/i.test(text))signals.push("scope_unknown");
   if(/not working (normally|fine)|not resolved|still (noisy|leaking)|stopped working/i.test(text)){
@@ -118,7 +121,7 @@ function interpretHub(text,prior){
   if(/washer|washing machine/i.test(text)&&/water purifier/i.test(text))return {category:"unknown",signals:["unclear"],component:"unknown"};
   const part=text.match(/\b(bearing|pump|filter|motor)s?\b/i)?.[1]?.toLowerCase();
   const same=prior?.category===category||prior?.category==="unknown";
-  if(same && prior?.waiting)signals=[...new Set([...prior.signals.filter(s=>s!=="unclear"),...signals])];
+  if(same && prior?.waiting)signals=[...new Set([...prior.signals.filter(s=>s!=="unclear" && !(s==="scope_unknown" && signals.includes("service_request"))),...signals])];
   if(/don.t know which part|not sure which part/i.test(text))signals.push("unknown_part");
   return {category,signals:signals.length?signals:["unclear"],component:part||(same&&prior?.waiting?prior.component:"unknown")||"unknown"};
 }
@@ -139,7 +142,7 @@ async function sendHubTurn(text){
     covered:["bearing","filter","pump","motor"].includes(r.covered)?r.covered:"unknown",
     source:r.source==="External customer record"?"external":r.source==="Customer-edited report"?"edited":"demo",
     guidance:r.details?.guidance?.startsWith("Monitor")?"monitor":"unknown"}));
-  const pref=legacy?state.personalCarePreferences.find(v=>["Morning","Afternoon","Explain options first"].includes(v)):undefined;
+  const pref=request.signals.includes("preferences")?state.personalCarePreferences.find(v=>["Morning","Afternoon","Explain options first"].includes(v)||(["women_grooming","women_spa","men_grooming","men_massage"].includes(request.category)&&v==="Fragrance-free products")):undefined;
   busy=true;const generation=hubVersion;
   pending=null;$id("retry").hidden=true;$id("status").textContent="Checking your care context…";$id("send").disabled=true;
   try{

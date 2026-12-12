@@ -217,7 +217,7 @@ async function sendCare(question){
     if(careContext===context){pending={path:"care",question};statusLine.textContent=error.message;$("#retry").hidden=false;}
   }finally{busy=false;}
 }
-function sendTurn(text){if(!text.trim()||busy)return;message.value=text;if(careContext){sendCare(text.trim());return;}if(session || (!hubConversation && categoryOf(text)==="unknown" && /curtain|garden bench|cleaning|clean my floor/i.test(text))){transmit("turn",{message:text.trim(),session});return;}sendHubTurn(text.trim());}
+function sendTurn(text){if(!text.trim()||busy)return;message.value=text;if(interpretHub(text.trim(),null).signals.includes("hazard")){session=null;careContext=null;sendHubTurn(text.trim());return;}if(careContext){sendCare(text.trim());return;}if(session || (!hubConversation && categoryOf(text)==="unknown" && /curtain|garden bench|cleaning|clean my floor/i.test(text))){transmit("turn",{message:text.trim(),session});return;}sendHubTurn(text.trim());}
 $("#form").onsubmit=e=>{e.preventDefault();sendTurn(message.value);};
 message.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("#form").requestSubmit();}};
 message.oninput=()=>{if(pending?.path==="turn"){pending=null;$("#retry").hidden=true;statusLine.textContent="";}};
