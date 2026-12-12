@@ -79,7 +79,7 @@ function selectedHistory(){
     warranty:r.warrantyFlag||"Not documented.",notes:r.notes||"Not documented."}))};
 }
 function selectRecord(id,checked){
-  if(checked && selection.size>=20){showToast("Select at most 20 visits.");render();return;}
+  if(checked && selection.size>=8){showToast("Select at most 8 visits.");render();return;}
   if(checked)selection.add(id);else selection.delete(id);
   invalidate();render();
 }
@@ -208,7 +208,7 @@ function submitExternalRecord(e){
   const requested=$id("extCategory")?.value||"";
   const existing=Object.values(state.appliances).find(p=>p.name.toLowerCase()===name.toLowerCase());
   const existingKind=existing&&(existing.category||categoryOf(existing.name));
-  if(existing && requested && existingKind!=="unknown" && requested!==existingKind){showToast("This subject has a different service type. Choose a new label for the new subject.");return;}
+  if(existing && existing.records.length && requested && requested!==existingKind){showToast("This subject has a different service type. Choose a new label for the new subject.");return;}
   if(commit(data=>{
     const p=profileFor(data,name);profileId=p.id;
     if(requested && (!existing || !p.records.length)){

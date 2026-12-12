@@ -44,3 +44,7 @@ The separate P03 operator endpoint `/api/evaluate` retains its one-attempt-per-w
 ## Six-family live evaluation
 
 Use a locally configured server-side Groq key and confirm free-tier access first. Set HUB_LIVE_ENABLED=1, HUB_VERIFY_LIVE=1 and HUB_VERIFY_FAMILIES=1 before running node verify.mjs. This separate synthetic run exercises six live turns and one deterministic hazard bypass. It does not execute the four-turn legacy live journey in the same process. Save the terminal output and screenshots locally; never share the API key. A successful bounded decision does not demonstrate unrestricted model language understanding: the browser extracts signals and the backend constrains tool selection.
+
+## Final discovery regression
+
+With offline flags, set HUB_VERIFY_DISCOVERY=1 and run node verify.mjs for the separate 20-case discovery suite (15 catalogue options and five boundaries). With HUB_LIVE_ENABLED=1 and HUB_VERIFY_LIVE=1, the same switch runs six bounded live correction/subtype scenarios. Do not exceed free-tier quota; stop on provider unavailability. Reset HUB_VERIFY_DISCOVERY=0 for the full regression suite. External draft text is copied locally, not sent to an AI provider. The Ask about all/latest visits action explicitly selects up to eight visits, and the customer can remove context or decline history selection.

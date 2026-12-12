@@ -342,7 +342,7 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
               </div>
               <p class="text-xs text-[#111111] leading-relaxed">${escapeHtml(summaryText)}</p>
               <button onclick="navigateTo('assistant', '${appliance.id}')" class="w-full py-3 px-4 rounded-xl bg-[#111111] hover:bg-black/85 text-white text-xs font-semibold transition-colors flex items-center justify-center gap-2">
-                <span>${selection.size?"Ask about this history":"Ask about all "+Math.min(appliance.records.length,8)+" visits"}</span>
+                <span>${selection.size?"Ask about this history":appliance.records.length>8?"Ask about latest 8 visits":"Ask about all "+appliance.records.length+" visits"}</span>
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
               </button>
             </div>

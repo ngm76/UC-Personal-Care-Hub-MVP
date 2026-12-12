@@ -106,7 +106,7 @@ function renderHubOverview(){
 function interpretHub(text,prior){
   const found=categoryOf(text);
   // An unrelated new message must not silently inherit the previous service.
-  const followup=prior?.waiting || /warranty|coverage|covered|history|last visit|last service|care guidance|maintenance|preferences|recorded parts/i.test(text);
+  const followup=prior?.waiting || /warranty|coverage|covered|history|last.*visit|last.*service|care guidance|maintenance|preferences|recorded parts/i.test(text);
   const category=found==="unknown"&&(followup||/ceiling mounting|other work|bathroom only/i.test(text)&&prior?.waiting)?prior?.category||"unknown":found;
   const detected=familyMatches(text);
 
@@ -143,7 +143,6 @@ function interpretHub(text,prior){
 async function sendHubTurn(text){
   if(busy)return;
   const request=interpretHub(text,hubConversation),profiles=Object.values(state.appliances).filter(p=>(p.category||categoryOf(p.name))===request.category);
-  const legacy=["washer","purifier"].includes(request.category);
   const historyIntent=request.signals.some(s=>["history","coverage","recurrence","maintenance"].includes(s));
   const omitHistory=hubConversation?.skipHistory && hubConversation.category===request.category;
   const active=omitHistory||!historyIntent?null:profiles.find(p=>p.id===hubConversation?.profile);

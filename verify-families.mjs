@@ -80,6 +80,12 @@ export async function verifyFamilies({evaluate,waitFor,capture,cdp,origin}){
       assert.equal(await evaluate("hubConversation.ids.length"),1);
       assert.equal(await evaluate("hubConversation.profile===state.selectedApplianceId"),true);
       await capture("tap-journey-history","mobile","#thread .hub-answer:last-child");
+      await evaluate("document.querySelector('#reset').click()");
+      await evaluate('document.querySelector("#message").value="Plumber service history";document.querySelector("#form").requestSubmit()');
+      await clickText("#quick button","Continue without history");
+      await waitFor("!busy && !!document.querySelector('#thread .hub-answer')");
+      assert.equal(await evaluate("!!hubConversation.profile"),false);
+      assert.match(await evaluate("document.querySelector('#thread .hub-answer:last-child').innerText"),/no saved visits/i);
     }
     console.log("PASS family lifecycle + natural language "+id);
   }
