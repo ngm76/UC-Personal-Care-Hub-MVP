@@ -42,10 +42,15 @@ function saveWasherReport(){
   }
   navigateTo("history",profile.id);
 }
+function careKind(p){return p.kind||familyOptions.find(o=>o.id===(p.category||categoryOf(p.name)))?.kind||"asset";}
+function careMark(kind){
+  const symbols={asset:"M4 3h16v18H4Z M4 8h16 M16 14a4 4 0 1 1-8 0 4 4 0 1 1 8 0",space:"M3 11 12 3l9 8 M5 10v10h14V10",personal:"M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 8 0 0 1 16 0",project:"M3 8l9-5 9 5-9 5Z M3 12l9 5 9-5 M3 16l9 5 9-5",clock:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l4 2",shield:"M12 2l8 3v6c0 5-4 8-8 11-4-3-8-6-8-11V5Z M9 12l2 2 4-5",report:"M6 3h9l4 4v14H6Z M14 3v5h5 M9 12h7 M9 16h5"};
+  return '<span class="care-mark care-mark-'+(symbols[kind]?kind:"asset")+'" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="'+(symbols[kind]||symbols.asset)+'"/></svg></span>';
+}
 function planLine(p){
   const info=[p.reminder?"Reminder · "+p.reminder:"",p.planDate?"Tentative visit · "+p.planDate:"",
     p.preferredPro?"Preferred · "+p.preferredPro:""].filter(Boolean).join(" / ");
-  return '<button class="hub-row" onclick="editHubPlan(\''+p.id+'\')"><span><b>'+escapeHtml(p.name)+'</b><small>'+escapeHtml(info||"Set a reminder or tentative visit")+'</small></span> ›</button>';
+  return '<button class="hub-row" onclick="editHubPlan(\''+p.id+'\')">'+careMark("clock")+'<span class="row-copy"><b>'+escapeHtml(p.name)+'</b><small>'+escapeHtml(info||"Set a reminder or tentative visit")+'</small></span> ›</button>';
 }
 function hubPlans(){
   const profiles=Object.values(state.appliances);
@@ -54,7 +59,7 @@ function hubPlans(){
 }
 function editAppliance(id=null){
   const p=state.appliances[id];
-  openInAppModal('<form class="hub-report" id="applianceForm"><h2>'+ (p?'Manage care item':'Add care item')+'</h2><label>Care item label<input id="applianceLabel" required maxlength="80" placeholder="e.g. Kitchen purifier" value="'+escapeHtml(p?.name||"")+'"></label><label>Category<select id="applianceCategory"><option value="washer">Washing machine</option><option value="purifier">Water purifier</option><option value="other">Other appliance</option></select></label><button class="primary">Save care item</button> '+(p?'<button type="button" id="removeAppliance">Delete care item and its records</button>':'')+' <button type="button" onclick="closeInAppModal()">Cancel</button></form>');
+  openInAppModal('<form class="hub-report" id="applianceForm"><h2>'+ (p?'Manage care item':'Add care item')+'</h2><label>Care item label<input id="applianceLabel" required maxlength="80" placeholder="e.g. Kitchen purifier" value="'+escapeHtml(p?.name||"")+'"></label><label>Category<select id="applianceCategory"><option value="washer">Washing machine</option><option value="purifier">Water purifier</option><option value="other">Other appliance</option></select></label><button class="primary">Save care item</button> '+(p?'<button type="button" class="danger" id="removeAppliance">Delete care item and its records</button>':'')+' <button type="button" onclick="closeInAppModal()">Cancel</button></form>');
   const hasVisits=Boolean(p?.records.length);
   const category=p?.category||categoryOf(p?.name||"");
   familyOptions.forEach(option=>{if(!$id("applianceCategory").querySelector('option[value="'+option.id+'"]')){const o=document.createElement("option");o.value=option.id;o.textContent=option.title;$id("applianceCategory").append(o);}});
@@ -90,14 +95,14 @@ function editHubPlan(id){
 function renderHubOverview(){
   const profiles=Object.values(state.appliances);
   const upcoming=profiles.filter(p=>p.reminder||p.planDate).sort((a,b)=>([a.reminder,a.planDate].filter(Boolean).sort()[0]||"").localeCompare([b.reminder,b.planDate].filter(Boolean).sort()[0]||""));
-  $id("homeUpcoming").innerHTML=upcoming.length?'<h2>Upcoming care</h2>'+upcoming.map(planLine).join("")+'<small>Personal dates only · no notifications or reservations.</small>':"";
+  $id("homeUpcoming").innerHTML=upcoming.length?'<h2>Upcoming care</h2>'+upcoming.slice(0,3).map(planLine).join("")+(upcoming.length>3?'<a class="text-link" href="#care">View all upcoming care ›</a>':"")+'<small>Personal dates only · no notifications or reservations.</small>':"";
   const recent=profiles.flatMap(p=>p.records.map(v=>({p,v}))).sort((a,b)=>b.v.date.localeCompare(a.v.date)).slice(0,3);
   $id("homeRecent").innerHTML=recent.length?'<h2>Recent saved reports</h2>'+recent.map(({p,v})=>'<button class="hub-row" onclick="navigateTo(\'history\',\''+p.id+'\')"><span><b>'+escapeHtml(p.name)+'</b><small>'+escapeHtml(v.date||"Date unknown")+' · '+escapeHtml(v.source)+'</small></span> ›</button>').join(""):"";
-  $id("homeSaved").innerHTML='<h2>Saved care items</h2>'+(profiles.length?profiles.map(p=>'<button class="hub-row" onclick="navigateTo(\'history\',\''+p.id+'\')"><span><b>'+escapeHtml(p.name)+'</b><small>'+p.records.length+' saved visits</small></span> ›</button>').join(""):'<p class="hub-empty">Your saved care records will appear here after your first report.</p>')+
-    (upcoming.length?'<p class="small">Manage your upcoming care above.</p>':"");
+  $id("homeSaved").innerHTML='<h2>Saved care items</h2>'+(profiles.length?profiles.slice(0,3).map(p=>'<button class="hub-row" onclick="navigateTo(\'history\',\''+p.id+'\')"><span><b>'+escapeHtml(p.name)+'</b><small>'+p.records.length+' saved visits</small></span> ›</button>').join(""):'<p class="hub-empty">Your saved care records will appear here after your first report.</p>')+
+    (profiles.length>3?'<a class="text-link" href="#care">View all care items ›</a>':"");
   $id("profileSettings").innerHTML='<div class="hub-card"><h2>Service preferences</h2><p>Choose a timing or communication preference for care advice.</p>'+
     ['Morning','Afternoon','Explain options first','Fragrance-free products'].map(v=>'<label class="hub-choice"><input type="checkbox" value="'+v+'" '+(state.personalCarePreferences.includes(v)?'checked':'')+'> '+v+'</label>').join("")+
-    '</div><div class="hub-card"><h3>Your saved information</h3><p>Stored in this browser on this device. Use only non-sensitive service details.</p><button class="light" onclick="openExportModal()">Export summary</button> <button class="light" onclick="resetDemoData()">Delete local data</button></div>';
+    '</div><section class="hub-card settings-group"><h2>Preferred professionals</h2>'+(profiles.some(p=>p.preferredPro)?profiles.filter(p=>p.preferredPro).map(planLine).join(""):'<p>No preferred professionals saved. Choose one from a saved service in My Care.</p><a class="text-link" href="#care">Go to My Care ›</a>')+'</section><section class="hub-card settings-group"><h2>Data & privacy</h2><p>Stored in this browser on this device. Use only non-sensitive service details.</p><button class="settings-row" onclick="openExportModal()">Export summary <span>›</span></button></section><section class="hub-card settings-group"><h2>About this prototype</h2><p>Independent educational demo. No actual bookings, payments or notifications.</p><a class="text-link" href="#evaluator">Project information ›</a></section><section class="hub-card settings-group"><h2>Delete your information</h2><p>Removes saved care items and preferences from this browser.</p><button class="danger" onclick="resetDemoData()">Delete local data</button></section>';
   $id("profileSettings").querySelectorAll("input").forEach(box=>box.onchange=()=>{
     commit(data=>{data.personalCarePreferences=data.personalCarePreferences.filter(v=>v!==box.value);
       if(box.checked)data.personalCarePreferences.push(box.value);});renderHubOverview();

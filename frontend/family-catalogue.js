@@ -113,10 +113,13 @@ function familyReport(booking){
   const fields=familyReportFields(option,booking.installation);
   const details=document.createElement("dl");details.className="report-spec";
   Object.entries(fields).forEach(([key,value])=>{const item=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=key;dd.textContent=value;item.append(dt,dd);details.append(item);});
-  body.append(familyParagraph("Demo visit · "+booking.date),familyParagraph(work),
-    familyParagraph("No documented maintenance interval."),familyParagraph("No actual UC transaction or retention event."));
+  const summary=document.createElement("section");summary.className="report-panel";
+  summary.append(familyParagraph("Simulated visit · "+booking.date),familyParagraph("Work recorded"),familyParagraph(work));body.append(summary);
   const panel=document.createElement("section");panel.className="report-panel";panel.append(familyParagraph("Service details"),details);body.append(panel);
-  if(option.kind!=="personal")body.append(familyParagraph("Coverage and materials not documented."));
+  const next=document.createElement("section");next.className="report-panel";
+  next.append(familyParagraph("Next steps"),familyParagraph("No documented maintenance interval. Choose a personal reminder only if useful."));
+  if(option.kind!=="personal")next.append(familyParagraph("Warranty and materials not documented."));
+  next.append(familyParagraph("No actual UC transaction or retention event."));body.append(next);
   if(saved){body.append(familyButton("View saved history",()=>navigateTo("history",saved.id)));}
   else {
     const label=document.createElement("label"),select=document.createElement("select");

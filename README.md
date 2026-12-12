@@ -48,3 +48,7 @@ Use a locally configured server-side Groq key and confirm free-tier access first
 ## Final discovery regression
 
 With offline flags, set HUB_VERIFY_DISCOVERY=1 and run node verify.mjs for the separate 20-case discovery suite (15 catalogue options and five boundaries). With HUB_LIVE_ENABLED=1 and HUB_VERIFY_LIVE=1, the same switch runs six bounded live correction/subtype scenarios. Do not exceed free-tier quota; stop on provider unavailability. Reset HUB_VERIFY_DISCOVERY=0 for the full regression suite. External draft text is copied locally, not sent to an AI provider. The Ask about all/latest visits action explicitly selects up to eight visits, and the customer can remove context or decline history selection.
+
+## Consumer visual release review
+
+Offline node verify.mjs now captures the integrated visual journey at widths 360, 390, 440 and desktop (when CARE_SCREENSHOTS points to a directory), and reports any visible control shorter than 44px for review. Captures are evidence for manual review, not automated visual acceptance. Native browser destructive confirmations remain in use and are tested for both cancellation and confirmation. No provider quota is needed.

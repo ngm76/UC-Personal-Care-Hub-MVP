@@ -236,7 +236,7 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
 
     function renderScreenCentre() {
       const profiles=Object.values(state.appliances);
-      const groupOf=p=>p.kind||familyOptions.find(o=>o.id===(p.category||categoryOf(p.name)))?.kind||"asset";
+      const groupOf=careKind;
       const groups=[["asset","Appliances & home assets"],["space","Home areas"],["personal","Personal care"],["project","Home improvement projects"]];
       const upcoming=profiles.filter(p=>p.reminder||p.planDate).sort((a,b)=>[a.reminder,a.planDate].filter(Boolean).sort()[0].localeCompare([b.reminder,b.planDate].filter(Boolean).sort()[0]));
       const recordCount=profiles.reduce((n,p)=>n+p.records.length,0);
@@ -244,7 +244,7 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
       const warranty=profiles.filter(p=>p.records.some(r=>r.expires||r.warrantyFlag&&!/^(not documented|not confirmed)/i.test(r.warrantyFlag)));
       const preferred=profiles.filter(p=>p.preferredPro);
       function item(p){
-        return '<article class="care-item"><button class="care-item-main" onclick="navigateTo(\'history\',\''+p.id+'\')"><b>'+escapeHtml(p.name)+'</b><small>'+p.records.length+' '+(p.records.length===1?'record':'records')+' · '+escapeHtml(p.records[0]?.date|| (p.records.length?'Date unknown':'No visits'))+'</small><span>View history ›</span></button><div class="care-item-actions"><button class="light" onclick="editHubPlan(\''+p.id+'\')">Plan care</button><button class="light" onclick="editAppliance(\''+p.id+'\')">Manage</button></div></article>';
+        return '<article class="care-item"><button class="care-item-main" onclick="navigateTo(\'history\',\''+p.id+'\')">'+careMark(groupOf(p))+'<span class="item-copy"><b>'+escapeHtml(p.name)+'</b><small>'+p.records.length+' '+(p.records.length===1?'record':'records')+' · '+escapeHtml(p.records[0]?.date|| (p.records.length?'Date unknown':'No visits'))+'</small><span class="item-link">View history ›</span></span></button><div class="care-item-actions"><button class="light" onclick="editHubPlan(\''+p.id+'\')">Plan care</button><button class="light" onclick="editAppliance(\''+p.id+'\')">Manage</button></div></article>';
       }
       const links=items=>items.map(p=>'<button class="hub-row" onclick="navigateTo(\'history\',\''+p.id+'\')">'+escapeHtml(p.name)+' ›</button>').join("");
       return '<div class="care-centre"><h1 class="care-heading">Your home and personal care</h1><p class="small">Keep track of past visits and plan future care on your terms.</p><div class="care-actions"><button class="primary" onclick="openAddExternalModal(null)">Add external record</button><button class="light" onclick="editAppliance()">Add care item</button></div>'+
@@ -281,7 +281,7 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
             <span class="text-xs text-[#59606B]">${appliance.records.length} ${appliance.records.length === 1 ? 'record' : 'records'}</span>
           </div>
 
-          <div class="history-actions"><button class="light" onclick="editHubPlan(\x27${appliance.id}\x27)">Plan care</button><button class="light" onclick="editAppliance(\x27${appliance.id}\x27)">Manage care item</button></div>
+          <div class="history-identity">${careMark(careKind(appliance))}<div><h2>${escapeHtml(appliance.name)}</h2><p class="small">${appliance.records.length} saved service records</p></div></div><div class="history-actions"><button class="light" onclick="editHubPlan(\x27${appliance.id}\x27)">Plan care</button><button class="light" onclick="editAppliance(\x27${appliance.id}\x27)">Manage care item</button></div>
           ${appliance.records.length === 0 ? `
             <!-- Empty State (e.g., Washing machine) -->
             <div class="bg-white rounded-2xl border border-dashed border-gray-300 p-6 text-center space-y-3">
@@ -326,16 +326,16 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
 <button class="danger" onclick="removeRecord('${appliance.id}','${rec.id}')">Remove</button>
                   </div>
 
-                  <p class="text-xs text-[#111111] mt-2 leading-relaxed">${escapeHtml(rec.workPerformed)}</p>
+                  <div class="visit-work"><h3>Service notes</h3><p class="text-xs text-[#111111] leading-relaxed">${escapeHtml(rec.workPerformed)}</p></div>
                   ${rec.details?reportDetails(rec):""}
-                  ${rec.expires?'<p>Recorded expiry · '+escapeHtml(rec.expires)+' · '+escapeHtml(rec.covered)+'</p>':""}
+                  ${careKind(appliance)!=="personal" && rec.expires?'<p>Recorded expiry · '+escapeHtml(rec.expires)+' · '+escapeHtml(rec.covered)+'</p>':""}
 
-                  ${appliance.kind!=="personal" && rec.partsRecorded ? `<p class="text-[11px] text-[#59606B] mt-1">${escapeHtml(rec.partsRecorded)}</p>` : ''}
+                  ${careKind(appliance)!=="personal" && rec.partsRecorded ? `<p class="text-xs text-[#59606B] mt-1"><b>Parts or materials:</b> ${escapeHtml(rec.partsRecorded)}</p>` : ''}
 
-                  ${appliance.kind!=="personal" && rec.warrantyFlag ? `
+                  ${careKind(appliance)!=="personal" && rec.warrantyFlag ? `
                     <div class="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FFFBEB] border border-[#B45309]/20 text-[#B45309] text-[10px] font-medium">
                       <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
-                      <span>${escapeHtml(rec.warrantyFlag)}</span>
+                      <span><b>Documented warranty:</b> ${escapeHtml(rec.warrantyFlag)}</span>
                     </div>
                   ` : ''}
                 </div>
