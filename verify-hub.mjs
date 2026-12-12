@@ -56,6 +56,13 @@ export async function verifyHub({evaluate,waitFor,capture,cdp,origin,live=false}
   const history=await ask("Washing machine service history","Service history","get_service_history");
   assert.equal(history.evidence.length,2);
   assert.match(await evaluate("document.querySelector('#thread').innerText"),/hose adjustment/);
+  if(live){
+    await click("#reset");
+    const ambiguous=await ask("My washing machine is noisy","Clarification needed","clarify");
+    assert.deepEqual(ambiguous.evidence,[]);
+    const clarified=await ask("Only during the spin cycle","Possible service option","get_service_options");
+    assert.deepEqual(clarified.evidence,[]);
+  }
   await go("care");await capture("hub-centre","mobile");
   await click(`button[onclick="editHubPlan('${id}')"]`);await click("#clearHubPlan");
   await go("home");assert.doesNotMatch(await evaluate("document.querySelector('#homeSaved').innerText"),/2027-02-15/);
