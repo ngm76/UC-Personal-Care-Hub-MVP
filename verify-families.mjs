@@ -73,6 +73,21 @@ export async function verifyFamilies({evaluate,waitFor,capture,cdp,origin}){
   await clickText("#quick button","Ceiling mounting");
   await waitFor("!busy && document.querySelectorAll('#thread .hub-answer').length===2");
   assert.match(await evaluate("document.querySelector('#thread .hub-answer:last-child').innerText"),/Outside this catalogue/);
+  // Same-category return without forced warranty and cross-category switch without reset.
+  await evaluate("document.querySelector('#reset').click()");
+  const ask=async(text,expected,n)=>{
+    await evaluate("document.querySelector('#message').value="+JSON.stringify(text)+";document.querySelector('#form').requestSubmit()");
+    await waitFor("!busy && document.querySelectorAll('#thread .hub-answer').length==="+n);
+    assert.match(await evaluate("document.querySelector('#thread .hub-answer:last-child').innerText"),new RegExp(expected));
+  };
+  await ask("I would like a haircut for men again","Possible service option",1);
+  await ask("I want to repaint my bedroom","Possible service option",2);
+  assert.equal(await evaluate("hubConversation.category"),"painting");
+  assert.equal(await evaluate("!!hubConversation.profile"),false);
+  await ask("Clean my bathroom","Clarification needed",3);
+  await clickText("#quick button","Bathroom only");
+  await waitFor("!busy && document.querySelectorAll('#thread .hub-answer').length===4");
+  assert.match(await evaluate("document.querySelector('#thread .hub-answer:last-child').innerText"),/Outside this catalogue/);
   await cdp("Page.reload",{});
   await waitFor("document.readyState==='complete' && familyOptions.length===15");
   assert.equal(await visits(),count+6);

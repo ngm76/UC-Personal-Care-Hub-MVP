@@ -1,7 +1,7 @@
 // Source-labelled catalogue, local demo booking state and opt-in report saving.
 const familyPatterns={
   ac:/\bac\b|air.?condition|not cooling/i,
-  cleaning:/deep clean|home clean|apartment clean|bathroom clean|clean (my|the) (home|house|bathroom|flat)/i,
+  cleaning:/deep clean|home clean|apartment clean|bathroom clean|clean (my|the) (home|house|bathroom|flat)|bathroom only/i,
   pest:/pest|cockroach|termites|bed bugs/i,
   women_grooming:/threading|women.s salon|eyebrow/i,
   women_spa:/women.s spa|massage for women|women.s massage/i,

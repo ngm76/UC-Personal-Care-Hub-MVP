@@ -60,7 +60,7 @@ try {
   }
   const evaluate = async (expression) => (await cdp("Runtime.evaluate", {expression, awaitPromise:true,returnByValue:true})).result.value;
   async function waitFor(expression) {
-    for (let attempt=0; attempt<100; attempt++) {
+    for (let attempt=0; attempt<(liveCheck?400:100); attempt++) {
       if (await evaluate(expression)) return;
       await delay(60);
     }

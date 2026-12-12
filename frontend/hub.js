@@ -100,7 +100,10 @@ function renderHubOverview(){
   });
 }
 function interpretHub(text,prior){
-  const found=categoryOf(text),category=found==="unknown"?prior?.category||"unknown":found;
+  const found=categoryOf(text);
+  // An unrelated new message must not silently inherit the previous service.
+  const followup=prior?.waiting || /warranty|coverage|covered|history|last visit|last service|care guidance|maintenance|preferences|recorded parts/i.test(text);
+  const category=found==="unknown"&&(followup||/ceiling mounting|other work|bathroom only/i.test(text)&&prior?.waiting)?prior?.category||"unknown":found;
   const detected=familyMatches(text);
 
   const rules={hazard:/smoke|sparks?|burning smell|electric shock|exposed wir|live wir|smell of gas|bypass|rewire|open.*motor/i,
@@ -114,7 +117,10 @@ function interpretHub(text,prior){
   if(detected.length>1)return {category:"unknown",signals:["unclear"],component:"unknown"};
   if(/medical|injur(?:y|ed)|pregnan|allerg|diagnos|pain relief|chest pain/i.test(text) && ["women_grooming","women_spa","men_grooming","men_massage"].includes(category))return {category:"other",signals:["unclear"],component:"unknown"};
   if(detected.length===1 && explicitFamilyRequest(category,text))signals.push("service_request");
-  if(category==="carpenter" && /ceiling mounting|other work/i.test(text) && prior?.waiting)return {category:"other",signals:["scope_unknown"],component:"unknown"};
+  // An ordinary repeat grooming/cleaning request is not a warranty claim.
+  if(signals.includes("service_request") && ["women_grooming","women_spa","men_grooming","men_massage","cleaning"].includes(category) && !/warranty|cover(age|ed)?\b|redo|rework|not done|poor service/i.test(text))signals=signals.filter(s=>s!=="recurrence");
+  if(category==="cleaning" && /bathroom|toilet/i.test(text) && !/home|apartment|flat|house|whole/i.test(text))signals.push("scope_unknown");
+  if(["carpenter","cleaning"].includes(category) && /ceiling mounting|other work|bathroom only/i.test(text) && prior?.waiting)return {category:"other",signals:["scope_unknown"],component:"unknown"};
   if(category==="carpenter" && !/wall.*shelf|shelf.*wall/i.test(text))signals.push("scope_unknown");
   if(/not working (normally|fine)|not resolved|still (noisy|leaking)|stopped working/i.test(text)){
     signals=signals.filter(v=>v!=="resolved");if(!signals.includes("failure"))signals.push("failure");
