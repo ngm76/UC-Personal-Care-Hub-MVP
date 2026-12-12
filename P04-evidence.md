@@ -68,3 +68,21 @@ All six responses reported mode groq. Six of six passed; mean latency 369 ms, ra
 Combined v1.1 A+B: 12/12 bounded live turns and 1/1 deterministic safety bypass passed (13/13 total synthetic scenarios), 3,188 live tokens, mean live browser-to-API latency 378.58 ms, range 214–546 ms. Earlier P04 results are excluded from these totals. Most cases have single-tool scopes; the spin-cycle case permits a choice between recommendation and clarification. These results do not establish general semantic accuracy, independent customer usability, real retention outcomes, hosted availability or production latency.
 
 Feature expansion is frozen per central direction. Next: manual mobile-first integrated walkthrough, essential fixes only, final regression, final F01–F20 reconciliation and central product/release acceptance before deploying. Main remains protected.
+
+
+## v1.1 final discovery corrections — initial verification, 13 December 2026 IST
+
+Local screenshots supplied by the user for checkpoint `3eb9b60` show the full offline browser regression ending successfully and the separate 20-case discovery assessment reporting PASS 20 offline discovery scenarios (15 catalogue cases and five boundary cases). The latest Python test summary is not visible in these screenshots. The integrated tap-leak recommendation → simulated booking → report → saved history and consent/opt-out regression passed. This does not establish independent customer usability.
+
+Targeted live correction run (initial attempt): model `openai/gpt-oss-20b`, prompt `continuity-v2`. Latency is browser-to-API; tokens provider-reported. Expected tool for all six cases: get_service_options; expected outcome: Possible service option.
+
+| Case | HTTP | Observed tool / outcome | ms | Tokens | Status |
+|---|---:|---|---:|---:|---|
+| kitchen tap is leaking | 200 | get_service_options / Possible service option | 519 | 261 | Pass |
+| Cockroaches in my kitchen | 200 | get_service_options / Possible service option | 520 | 257 | Pass |
+| I'd like a women's spa massage | 200 | get_service_options / Possible service option | 330 | 273 | Pass |
+| Can someone install a wall shelf? | 503 | No valid response; carpenter, installation + service_request signals | 616 | Unknown | Execution error |
+| There is damp wall seepage | — | Not executed | — | — | Pending |
+| I want wall panels | — | Not executed | — | — | Pending |
+
+All three successful responses used mode groq and returned zero evidence references. Successful-turn total 791 tokens; mean latency 456.33 ms. Initial run 3 pass, 1 execution error, 2 not executed. Failure cause is unconfirmed because upstream diagnostic was not captured. Suite stopped without retry. Do not pool incomplete run as 6/6 or claim a semantic failure based on HTTP status alone. A test-only resume switch permits one separately authorised run of the remaining three cases after checking free-tier allowance; original error remains in evidence. Main protected, no product changes or deployment.

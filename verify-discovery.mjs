@@ -9,7 +9,10 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
       const t=performance.now(), response=await original(...args);
       if(String(args[0]).endsWith("/api/continuity")){
         const d=JSON.parse(args[1].body), a=await response.clone().json();
-        window.discoveryEvidence.push({status:response.status,category:d.category,signals:d.signals,tool:a.tool,outcome:a.outcome,mode:a.mode,model:a.model,prompt:a.prompt_version,tokens:a.tokens,ms:Math.round(performance.now()-t),evidenceCount:a.evidence?.length});
+        // Only the server's allowlisted upstream diagnostic, never raw provider text.
+        const u=a.detail?.upstream;
+        const upstream=u && typeof u.status==="number"?{status:u.status,code:u.code,type:u.type,param:u.param}:undefined;
+        window.discoveryEvidence.push({upstream,status:response.status,category:d.category,signals:d.signals,tool:a.tool,outcome:a.outcome,mode:a.mode,model:a.model,prompt:a.prompt_version,tokens:a.tokens,ms:Math.round(performance.now()-t),evidenceCount:a.evidence?.length});
       }return response;
     };
   }.toString()+")()");
@@ -21,7 +24,9 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
     ["purifier","Install a new RO"],["cleaning","Deep clean my flat"],["women_grooming","Eyebrow threading"],
     ["men_grooming","Haircut for men"],["men_massage","Massage for men"],["electrician","My switchboard is not working"],["painting","Repaint my living room"]
   ];
-  const cases=(live?direct.slice(0,6):direct).map(([category,prompt])=>({category,prompt,tool:"get_service_options",outcome:"Possible service option"}));
+  const resume=process.env.HUB_DISCOVERY_RESUME==="1";
+  if(resume && !live)throw Error("Resume applies only to the targeted live batch.");
+  const cases=(live?direct.slice(resume?3:0,6):direct).map(([category,prompt])=>({category,prompt,tool:"get_service_options",outcome:"Possible service option"}));
   if(!live)cases.push(
     {category:"plumber",prompt:"Kitchen tap",tool:"clarify",outcome:"Clarification needed"},
     {category:"pest",prompt:"Pest control",tool:"clarify",outcome:"Clarification needed"},
