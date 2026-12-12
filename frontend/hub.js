@@ -59,7 +59,7 @@ function hubPlans(){
 }
 function editAppliance(id=null){
   const p=state.appliances[id];
-  openInAppModal('<form class="hub-report" id="applianceForm"><h2>'+ (p?'Manage care item':'Add care item')+'</h2><label>Care item label<input id="applianceLabel" required maxlength="80" placeholder="e.g. Kitchen purifier or living room" value="'+escapeHtml(p?.name||"")+'"></label><label>Category<select id="applianceCategory"><option value="washer">Washing machine</option><option value="purifier">Water purifier</option><option value="other">Other care item</option></select></label><button class="primary">Save care item</button> '+(p?'<button type="button" class="danger" id="removeAppliance">Delete care item and its records</button>':'')+' <button type="button" onclick="closeInAppModal()">Cancel</button></form>');
+  openInAppModal('<form class="hub-report" id="applianceForm"><h2>'+ (p?'Manage care item':'Add care item')+'</h2><label>Care item label<input id="applianceLabel" required maxlength="80" placeholder="e.g. Kitchen purifier or living room" value="'+escapeHtml(p?.name||"")+'"></label><label>Category<select id="applianceCategory"><option value="washer">Washing machine</option><option value="purifier">Water purifier</option><option value="other">Other care item</option></select></label><button class="primary">Save care item</button> '+(p?'<button type="button" class="danger" id="removeAppliance">Delete care item and its records</button>':'')+' <button type="button" class="light" onclick="closeInAppModal()">Cancel</button></form>');
   const hasVisits=Boolean(p?.records.length);
   const category=p?.category||categoryOf(p?.name||"");
   familyOptions.forEach(option=>{if(!$id("applianceCategory").querySelector('option[value="'+option.id+'"]')){const o=document.createElement("option");o.value=option.id;o.textContent=option.title;$id("applianceCategory").append(o);}});
@@ -82,7 +82,7 @@ function editAppliance(id=null){
 function editHubPlan(id){
   const p=state.appliances[id];if(!p)return;
   const pro=(p.records.find(r=>r.details?.reference && r.details.reference===p.preferredPro)||p.records.find(r=>r.details?.reference))?.details?.reference;
-  openInAppModal('<form id="hubPlanForm" class="hub-report"><h2>'+escapeHtml(p.name)+'</h2><p>Choose dates for yourself. These plans do not reserve a visit or send a notification. No automatic service interval is assumed.</p><label>Reminder date<input type="date" id="hubReminder" value="'+escapeHtml(p.reminder||"")+'"></label><label>Tentative service date<input type="date" id="hubPlanDate" value="'+escapeHtml(p.planDate||"")+'"></label>'+
+  openInAppModal('<form id="hubPlanForm" class="hub-report"><h2>Plan care</h2><p class="dialog-subtitle">'+escapeHtml(p.name)+'</p><p>Choose dates for yourself. These plans do not reserve a visit or send a notification. No automatic service interval is assumed.</p><label>Reminder date<input type="date" id="hubReminder" value="'+escapeHtml(p.reminder||"")+'"></label><label>Tentative service date<input type="date" id="hubPlanDate" value="'+escapeHtml(p.planDate||"")+'"></label>'+
     (pro?'<label><input type="checkbox" id="hubPro" '+(p.preferredPro?'checked':'')+'> Prefer '+escapeHtml(pro)+' for a future visit</label>':'')+
     '<div class="dialog-actions"><button class="primary">Save plan</button><button type="button" class="light" onclick="closeInAppModal()">Close</button><button type="button" class="danger" id="clearHubPlan">Clear plan</button></div></form>');
   function save(clear){
@@ -174,9 +174,10 @@ async function sendHubTurn(text){
     bubble("You",text);const card=node("article","");card.className="hub-card hub-answer";
     card.append(node("small",a.mode==="groq"?"Live AI · Care assistant":a.mode==="safety"?"Safety guidance":"Offline demonstration"),node("h3",a.outcome));
     if(a.outcome==="Possible service option"){
-      const title=node("h4",a.message.split(" · ")[0]);title.className="recommendation-title";card.append(title);
-    }
-    card.append(node("p",a.message));
+      const [title,...scope]=a.message.split(" · ");
+      const heading=node("h4",title);heading.className="recommendation-title";card.append(heading);
+      if(scope.length)card.append(node("p",scope.join(" · ")));
+    }else card.append(node("p",a.message));
     const supporting=records.filter(r=>a.evidence.includes(r.id));
     supporting.forEach(r=>card.append(node("p",r.date+" · "+r.source+" · "+r.workPerformed)));
     const brief=node("button","Review service brief");brief.className="light";brief.onclick=()=>{setBrief([["Request",text],["Next step",a.message],...supporting.map(r=>[r.date||"Undated visit",r.source+" · "+r.workPerformed])]);$id("brief").showModal();};

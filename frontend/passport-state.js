@@ -164,8 +164,10 @@ function saveReportToCareCentre(){
 function viewWithoutSaving(){state.showAiSimulator=true;state.draftReport=newDraft();state.editingReport=false;navigateTo("centre");showToast("Draft discarded. No report saved.");}
 function editRecord(profileId,id){
   const r=state.appliances[profileId].records.find(r=>r.id===id);
-  const personal=state.appliances[profileId].kind==="personal";
-  const fields=[["date","Service date"],["workPerformed","Service notes"],...(!personal?[["partsRecorded","Parts or materials"],["warrantyFlag","Documented warranty"],["covered","Covered component (bearing, filter, pump, motor or unknown)"],["expires","Documented expiry (optional)"]]:[]),["notes","Visit notes"]];
+  const profile=state.appliances[profileId],personal=careKind(profile)==="personal";
+  const category=profile.category||categoryOf(profile.name);
+  const componentRelevant=["washer","purifier"].includes(category)||["bearing","filter","pump","motor"].includes(r.covered);
+  const fields=[["date","Service date"],["workPerformed","Service notes"],...(!personal?[["partsRecorded","Parts or materials"],["warrantyFlag","Documented warranty"],...(componentRelevant?[["covered","Covered component (bearing, filter, pump, motor or unknown)"]]:[]),["expires","Documented expiry (optional)"]]:[]),["notes","Visit notes"]];
   openInAppModal(`<form id="recordForm" class="p-4 space-y-3"><h3 class="font-bold">Edit saved record</h3>${fields.map(([key,label])=>`<label class="block text-xs">${label}<input class="w-full border rounded-lg p-2" id="field-${key}" type="${["date","expires"].includes(key)?"date":"text"}" maxlength="1200" ${(key==="workPerformed")?"required":""} value="${escapeHtml(r[key]||"")}"></label>`).join("")}<div class="dialog-actions"><button class="primary">Save changes</button><button class="light" type="button" onclick="closeInAppModal()">Cancel</button></div></form>`);
   $id("recordForm").onsubmit=e=>{e.preventDefault();if(commit(data=>{
     const dest=data.appliances[profileId].records.find(v=>v.id===id);
@@ -197,6 +199,7 @@ function draftExternal(button){
     $id("extCategory").value=category;
   }
   $id("extReview").hidden=false;
+  if(typeof updateExternalFormPresentation==="function")updateExternalFormPresentation();
   showToast("Draft copied from your description. Confirm the subject and edit any details.");
 }
 

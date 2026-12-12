@@ -297,7 +297,7 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
             <span class="text-xs text-[#59606B]">${appliance.records.length} ${appliance.records.length === 1 ? 'record' : 'records'}</span>
           </div>
 
-          <div class="history-identity">${careMark(careKind(appliance))}<div><h2>${escapeHtml(appliance.name)}</h2><p class="small">${appliance.records.length} saved service records</p></div></div><div class="history-actions"><button class="light" onclick="editHubPlan(\x27${appliance.id}\x27)">Plan care</button><button class="light" onclick="editAppliance(\x27${appliance.id}\x27)">Manage care item</button></div>
+          <div class="history-identity">${careMark(careKind(appliance))}<div><h2>${escapeHtml(appliance.name)}</h2><p class="small">${appliance.records.length} saved service records</p>${appliance.preferredPro?'<p class="small">Preferred professional · '+escapeHtml(appliance.preferredPro)+'</p>':''}</div></div><div class="history-actions"><button class="light" onclick="editHubPlan(\x27${appliance.id}\x27)">Plan care</button><button class="light" onclick="editAppliance(\x27${appliance.id}\x27)">Manage care item</button></div>
           ${appliance.records.length === 0 ? `
             <!-- Empty State (e.g., Washing machine) -->
             <div class="bg-white rounded-2xl border border-dashed border-gray-300 p-6 text-center space-y-3">
@@ -393,17 +393,17 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
           <p>Describe what happened. Keep names, addresses and contact details out.</p><label for="externalNotes">Describe the past service</label><textarea id="externalNotes" maxlength="1200" rows="2" class="w-full border rounded-xl p-2.5"></textarea>
           <button type="button" onclick="draftExternal(this)" class="border rounded-xl p-2">Create editable draft</button><p id="extReview" hidden>Review your wording below. Dates, provider and warranty are optional and are never inferred.</p>
           <div>
-            <label class="block text-[11px] font-semibold text-[#59606B] mb-1">Care item (appliance, area, personal care or project)</label>
+            <label for="extAppliance" class="block text-[11px] font-semibold text-[#59606B] mb-1">Care item name</label>
 <input id="extAppliance" list="knownProfiles" maxlength="80" required value="${escapeHtml(state.appliances[defaultApplianceId]?.name || '')}" class="w-full border rounded-xl p-2.5"><datalist id="knownProfiles">${Object.values(state.appliances).map(p=>'<option value="'+escapeHtml(p.name)+'">').join('')}</datalist>
-            <label for="extCategory">Service type (for a new care subject)</label><select id="extCategory"><option value="">Infer from label / keep existing subject type</option>${familyOptions.map(o=>`<option value="${o.id}">${escapeHtml(o.title)}</option>`).join("")}<option value="other">Other / unknown</option></select>
+            <label for="extCategory">Service type (for a new care item)</label><select id="extCategory"><option value="">Keep existing type / not sure</option>${familyOptions.map(o=>`<option value="${o.id}">${escapeHtml(o.title)}</option>`).join("")}<option value="other">Other / unknown</option></select>
           </div>
           <div class="grid grid-cols-2 gap-2.5">
             <div>
-              <label class="block text-[11px] font-semibold text-[#59606B] mb-1">Service date</label>
+              <label for="extDate" class="block text-[11px] font-semibold text-[#59606B] mb-1">Service date (optional)</label>
               <input id="extDate" type="date"  class="w-full rounded-xl border border-gray-200 p-2.5 text-xs text-[#111111]" />
             </div>
             <div>
-              <label class="block text-[11px] font-semibold text-[#59606B] mb-1">Provider type</label>
+              <label for="extProvider" class="block text-[11px] font-semibold text-[#59606B] mb-1">Provider (optional)</label>
               <select id="extProvider" class="w-full rounded-xl border border-gray-200 p-2.5 text-xs bg-white text-[#111111]">
                 <option value="Unknown">Unknown</option><option value="Local technician">Local technician</option>
                 <option value="Manufacturer">Manufacturer</option>
@@ -412,19 +412,32 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
             </div>
           </div>
           <div>
-            <label class="block text-[11px] font-semibold text-[#59606B] mb-1">Your service notes (review and edit)</label>
+            <label for="extWork" class="block text-[11px] font-semibold text-[#59606B] mb-1">Your service notes (review and edit)</label>
             <textarea id="extWork" maxlength="1200" rows="2" required placeholder="e.g., Drain pipe cleared by local technician" class="w-full rounded-xl border border-gray-200 p-2.5 text-xs text-[#111111]"></textarea>
           </div>
-          <details><summary>Optional parts, warranty and other details</summary><div>
-            <label class="block text-[11px] font-semibold text-[#59606B] mb-1">Parts (optional)</label>
+          <details><summary>Optional materials, warranty and other details</summary><div id="extMaterialsBlock">
+            <label for="extParts" class="block text-[11px] font-semibold text-[#59606B] mb-1">Parts or materials (optional)</label>
             <input id="extParts" maxlength="1200" type="text" placeholder="e.g., No bill or warranty card" class="w-full rounded-xl border border-gray-200 p-2.5 text-xs text-[#111111]" />
           </div>
-          <label for="extCovered">Covered component (if documented)</label><select id="extCovered"><option>unknown</option><option>bearing</option><option>filter</option><option>pump</option><option>motor</option></select><label for="extExpires">Documented expiry (optional)</label><input type="date" id="extExpires"><label for="extWarranty">Warranty (optional)</label><input id="extWarranty" class="w-full border rounded-xl p-2.5" maxlength="1200"><label for="extNotes">Other notes (optional)</label><input id="extNotes" maxlength="1000" class="w-full border rounded-xl p-2.5"></details><div class="pt-1 flex gap-2">
+          <div id="extComponentBlock"><label for="extCovered">Covered appliance component (if documented)</label><select id="extCovered"><option>unknown</option><option>bearing</option><option>filter</option><option>pump</option><option>motor</option></select></div><label for="extExpires">Documented expiry (optional)</label><input type="date" id="extExpires"><label for="extWarranty">Warranty (optional)</label><input id="extWarranty" class="w-full border rounded-xl p-2.5" maxlength="1200"><label for="extNotes">Other notes (optional)</label><input id="extNotes" maxlength="1000" class="w-full border rounded-xl p-2.5"></details><div class="pt-1 flex gap-2">
             <button type="button" onclick="closeInAppModal()" class="flex-1 py-2.5 rounded-xl border border-gray-200 text-xs font-semibold text-[#59606B]">Cancel</button>
             <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#111111] text-white text-xs font-semibold">Save record</button>
           </div>
         </form>
       `);
+      $id("extCategory").addEventListener("change",updateExternalFormPresentation);
+      $id("extAppliance").addEventListener("input",updateExternalFormPresentation);
+      updateExternalFormPresentation();
+    }
+
+    function updateExternalFormPresentation(){
+      const chosen=$id("extCategory")?.value;
+      const name=$id("extAppliance")?.value.trim()||"";
+      const known=Object.values(state.appliances).find(p=>p.name.toLowerCase()===name.toLowerCase());
+      const category=known?(known.category||categoryOf(known.name)):(chosen||categoryOf(name));
+      const kind=known?careKind(known):familyOptions.find(o=>o.id===category)?.kind;
+      $id("extComponentBlock").hidden=!["washer","purifier"].includes(category);
+      $id("extMaterialsBlock").hidden=kind==="personal";
     }
 
     function renderPersonalCare() {
@@ -435,8 +448,8 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
             <h3 class="text-sm font-bold text-[#111111]">Salon and grooming preferences</h3>
             <p class="text-[11px] text-[#59606B]">Optional · Edit or remove any detail</p>
           </div>
-          <button aria-label="Back to My Care" onclick="navigateTo('centre')" class="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          <button aria-label="Back to My Care" onclick="navigateTo('centre')" class="icon-action">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
           </button>
         </div>
         <div class="p-4 space-y-3">

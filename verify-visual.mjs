@@ -43,16 +43,23 @@ export async function verifyVisualJourney({evaluate,waitFor,capture,cdp,origin})
   await text(modal,"Review digital report");await shot("08-report");
   await text(modal,"Confirm and save report");await waitFor("state.activeScreen==='history'");
   await shot("10-saved-service");
+  await shot("10c-history-assistant","#appRoot button[onclick*=\"navigateTo('assistant'\"]");
   await text("#appRoot button","Edit");await shot("10b-edit");await text("#inAppModalContent button","Cancel");
   await text("#appRoot button","Plan care");await shot("12-reminder");
   await evaluate("document.querySelector('#hubReminder').value='2027-02-15'");
   await text("#inAppModalContent button","Save plan");
+  await go("#home");await shot("01b-home-with-saved-care");
+  await evaluate("document.querySelector('#homeSaved button').click()");await waitFor("state.activeScreen==='history'");
   await text("#appRoot button","Plan care");await text("#inAppModalContent button","Close");
   assert.equal(await evaluate("document.querySelector('#inAppModalBackdrop').classList.contains('hidden')"),true);
-  await go("#care");await shot("09-my-care");
+  await go("#care");await waitFor("state.activeScreen==='centre'");await shot("09-my-care");
   await text("#appRoot button","Add external record");
   await evaluate("document.querySelector('#externalNotes').value='Kitchen tap assessed by local technician.'");
   await text("#inAppModalContent button","Create editable draft");await shot("11-external-form");
+  assert.equal(await evaluate("document.querySelector('#extComponentBlock').hidden"),true);
+  for(const width of ["small","mobile","large","desktop"]){
+    await capture("visual-11b-external-actions",width,"#inAppModalContent button[type=submit]");
+  }
   await text("#inAppModalContent button","Cancel");
   await evaluate("[...document.querySelectorAll('#appRoot button')].find(b=>b.textContent.includes('Salon and grooming')).click()");
   await waitFor("state.activeScreen==='personal'");await shot("13-preferences");
