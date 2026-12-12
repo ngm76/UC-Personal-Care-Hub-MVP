@@ -170,7 +170,11 @@ async function transmit(path,payload) {
 function startCareChat(mode){
   if(busy){showToast("Wait for the current reply first.");return;}
   const history=mode==="history";
-  if(history && !selection.size)selection=new Set(state.appliances[state.selectedApplianceId].records.slice(0,20).map(r=>r.id));
+  if(history && !selection.size){
+    // The visible Ask about all visits action is itself explicit consent.
+    selection=new Set(state.appliances[state.selectedApplianceId].records.slice(0,8).map(r=>r.id));
+  }
+  if(history && selection.size>8){showToast("Select up to 8 visits for this assistant.");return;}
   if(history && (familyCategorySupported(state.appliances[state.selectedApplianceId].category)||["washer","purifier"].includes(categoryOf(state.appliances[state.selectedApplianceId].name)))){
     const id=state.selectedApplianceId, ids=[...selection];
     closeInAppModal();reset();location.hash="ask";route();

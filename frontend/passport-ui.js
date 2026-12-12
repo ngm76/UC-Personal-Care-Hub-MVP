@@ -404,7 +404,7 @@ ${Object.values(state.appliances).map(ac=>`<button onclick="navigateTo('history'
               </div>
               <p class="text-xs text-[#111111] leading-relaxed">${escapeHtml(summaryText)}</p>
               <button onclick="navigateTo('assistant', '${appliance.id}')" class="w-full py-3 px-4 rounded-xl bg-[#111111] hover:bg-black/85 text-white text-xs font-semibold transition-colors flex items-center justify-center gap-2">
-                <span>${selection.size?"Ask about this history":"Ask about all "+Math.min(appliance.records.length,20)+" visits"}</span>
+                <span>${selection.size?"Ask about this history":"Ask about all "+Math.min(appliance.records.length,8)+" visits"}</span>
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
               </button>
             </div>
@@ -425,8 +425,8 @@ ${Object.values(state.appliances).map(ac=>`<button onclick="navigateTo('history'
           </button>
         </div>
         <form onsubmit="submitExternalRecord(event)" class="p-4 space-y-3">
-          <label for="externalNotes">Describe the past service</label><textarea id="externalNotes" maxlength="1200" rows="2" class="w-full border rounded-xl p-2.5"></textarea>
-          <button type="button" onclick="draftExternal(this)" class="border rounded-xl p-2">Create editable draft</button>
+          <p>Describe what happened. Keep names, addresses and contact details out.</p><label for="externalNotes">Describe the past service</label><textarea id="externalNotes" maxlength="1200" rows="2" class="w-full border rounded-xl p-2.5"></textarea>
+          <button type="button" onclick="draftExternal(this)" class="border rounded-xl p-2">Create editable draft</button><p id="extReview" hidden>Review your wording below. Dates, provider and warranty are optional and are never inferred.</p>
           <div>
             <label class="block text-[11px] font-semibold text-[#59606B] mb-1">Care subject (appliance, area, person-free profile or project)</label>
 <input id="extAppliance" list="knownProfiles" maxlength="80" required value="${escapeHtml(state.appliances[defaultApplianceId]?.name || '')}" class="w-full border rounded-xl p-2.5"><datalist id="knownProfiles">${Object.values(state.appliances).map(p=>'<option value="'+escapeHtml(p.name)+'">').join('')}</datalist>
@@ -447,14 +447,14 @@ ${Object.values(state.appliances).map(ac=>`<button onclick="navigateTo('history'
             </div>
           </div>
           <div>
-            <label class="block text-[11px] font-semibold text-[#59606B] mb-1">Work performed</label>
+            <label class="block text-[11px] font-semibold text-[#59606B] mb-1">Your service notes (review and edit)</label>
             <textarea id="extWork" maxlength="1200" rows="2" required placeholder="e.g., Drain pipe cleared by local technician" class="w-full rounded-xl border border-gray-200 p-2.5 text-xs text-[#111111]"></textarea>
           </div>
-          <div>
+          <details><summary>Optional parts, warranty and other details</summary><div>
             <label class="block text-[11px] font-semibold text-[#59606B] mb-1">Parts (optional)</label>
             <input id="extParts" maxlength="1200" type="text" placeholder="e.g., No bill or warranty card" class="w-full rounded-xl border border-gray-200 p-2.5 text-xs text-[#111111]" />
           </div>
-          <label for="extCovered">Covered component (if documented)</label><select id="extCovered"><option>unknown</option><option>bearing</option><option>filter</option><option>pump</option><option>motor</option></select><label for="extExpires">Documented expiry (optional)</label><input type="date" id="extExpires"><label for="extWarranty">Warranty (optional)</label><input id="extWarranty" class="w-full border rounded-xl p-2.5" maxlength="1200"><label for="extNotes">Other notes (optional)</label><input id="extNotes" maxlength="1000" class="w-full border rounded-xl p-2.5"><div class="pt-1 flex gap-2">
+          <label for="extCovered">Covered component (if documented)</label><select id="extCovered"><option>unknown</option><option>bearing</option><option>filter</option><option>pump</option><option>motor</option></select><label for="extExpires">Documented expiry (optional)</label><input type="date" id="extExpires"><label for="extWarranty">Warranty (optional)</label><input id="extWarranty" class="w-full border rounded-xl p-2.5" maxlength="1200"><label for="extNotes">Other notes (optional)</label><input id="extNotes" maxlength="1000" class="w-full border rounded-xl p-2.5"></details><div class="pt-1 flex gap-2">
             <button type="button" onclick="closeInAppModal()" class="flex-1 py-2.5 rounded-xl border border-gray-200 text-xs font-semibold text-[#59606B]">Cancel</button>
             <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#111111] text-white text-xs font-semibold">Save record</button>
           </div>

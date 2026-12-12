@@ -147,6 +147,12 @@ def decide(d, plan, records, as_of):
         return "Outside this catalogue", "I have no verified service match for that request in this bounded catalogue.", [], []
     if d.category == "unknown":
         return "Clarification needed", "Which service do you need? Choose one family or describe a specific task.", [], ["Washing machine", "Water purifier", "AC repair", "Home deep cleaning", "Threading", "Haircut for men", "Electrician consultation", "Home painting consultation"]
+    if d.category == "plumber":
+        return "Clarification needed", "Is the tap or pipe leaking, is a drain blocked, or is there another plumbing problem? The reference option is a plumber consultation, not a guaranteed repair.", [], ["Leaking tap", "Blocked drain", "Plumber consultation"]
+    if d.category == "pest" and "scope_unknown" in d.signals:
+        return "Clarification needed", "Is the pest issue in the kitchen or bathroom? The reference option covers those areas; other treatments are not established.", [], ["Kitchen pest control", "Bathroom pest control", "Other area"]
+    if d.category == "men_grooming" and "scope_unknown" in d.signals:
+        return "Clarification needed", "Do you need a haircut or beard-only grooming? Only the haircut option is established here.", [], ["Haircut for men", "Beard only"]
     if d.category == "cleaning" and "scope_unknown" in d.signals:
         return "Clarification needed", "Do you need a whole-home deep clean or bathroom-only work? The current reference option is for a whole home; do not book it for an isolated bathroom without confirming scope.", [], ["Home deep cleaning", "Bathroom only"]
     if d.category == "carpenter" and "scope_unknown" in d.signals:

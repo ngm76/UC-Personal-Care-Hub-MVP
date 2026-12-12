@@ -185,20 +185,20 @@ async function refreshAiHistorySummary(){
     if(revision===generation){state.aiHistorySummary[state.selectedApplianceId]=result.summary;render();}
   }catch(e){if(revision===generation)showToast(e.message);}
 }
-async function draftExternal(button){
+function draftExternal(button){
   const notes=$id("externalNotes").value.trim();
   if(!notes){showToast("Describe the previous visit first.");return;}
-  button.disabled=true;
-  try{
-    const draft=await careRequest("report",{notes});
-    if(!button.isConnected || $id("inAppModalBackdrop").classList.contains("hidden"))return;
-    $id("extWork").value=draft.workPerformed;
-    $id("extParts").value=draft.partsRecorded;
-    $id("extWarranty").value=draft.warrantyStatus;
-    $id("extNotes").value=draft.professionalNotes;
-    showToast("Review the draft and choose its care profile.");
-  }catch(error){showToast(error.message);}finally{button.disabled=false;}
+  // Preserve the customer's actual wording; never infer completion, dates, parts or coverage.
+  // No HTTP request is made for external notes.
+  $id("extWork").value=notes;
+  const category=categoryOf(notes);
+  if(familyCategorySupported(category) && !$id("extCategory").value && !$id("extAppliance").value.trim()){
+    $id("extCategory").value=category;
+  }
+  $id("extReview").hidden=false;
+  showToast("Draft copied from your description. Confirm the subject and edit any details.");
 }
+
 function submitExternalRecord(e){
   e.preventDefault();
   const name=$id("extAppliance").value.trim(), work=$id("extWork").value.trim();
@@ -211,7 +211,7 @@ function submitExternalRecord(e){
   if(existing && requested && existingKind!=="unknown" && requested!==existingKind){showToast("This subject has a different service type. Choose a new label for the new subject.");return;}
   if(commit(data=>{
     const p=profileFor(data,name);profileId=p.id;
-    if(requested && (!existing || !p.records.length || existingKind==="unknown")){
+    if(requested && (!existing || !p.records.length)){
       p.category=requested;p.kind=familyOptions.find(o=>o.id===requested)?.kind||"asset";
     }
     p.records.push({id:crypto.randomUUID(),date:$id("extDate").value,

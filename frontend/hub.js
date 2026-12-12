@@ -49,27 +49,27 @@ function planLine(p){
 }
 function hubPlans(){
   const profiles=Object.values(state.appliances);
-  return '<section class="hub-card"><button class="light" onclick="editAppliance()">Add appliance</button> '+profiles.map(p=>'<button class="light" onclick="editAppliance(\''+p.id+'\')">Manage '+escapeHtml(p.name)+'</button>').join(" ")+'</section><section class="hub-card"><p class="hub-kicker">Personal plans</p><h3>Reminders & preferences</h3>'+
+  return '<section class="hub-card"><button class="light" onclick="editAppliance()">Add care item</button> '+profiles.map(p=>'<button class="light" onclick="editAppliance(\''+p.id+'\')">Manage '+escapeHtml(p.name)+'</button>').join(" ")+'</section><section class="hub-card"><p class="hub-kicker">Personal plans</p><h3>Reminders & preferences</h3>'+
     (profiles.length?profiles.map(planLine).join(""):'<p>Save a visit to create an optional care plan.</p>')+'</section>';
 }
 function editAppliance(id=null){
   const p=state.appliances[id];
-  openInAppModal('<form class="hub-report" id="applianceForm"><h2>'+ (p?'Manage appliance':'Add appliance')+'</h2><label>Appliance label<input id="applianceLabel" required maxlength="80" placeholder="e.g. Kitchen purifier" value="'+escapeHtml(p?.name||"")+'"></label><label>Category<select id="applianceCategory"><option value="washer">Washing machine</option><option value="purifier">Water purifier</option><option value="other">Other appliance</option></select></label><button class="primary">Save appliance</button> '+(p?'<button type="button" id="removeAppliance">Delete appliance and its records</button>':'')+' <button type="button" onclick="closeInAppModal()">Cancel</button></form>');
+  openInAppModal('<form class="hub-report" id="applianceForm"><h2>'+ (p?'Manage care item':'Add care item')+'</h2><label>Care item label<input id="applianceLabel" required maxlength="80" placeholder="e.g. Kitchen purifier" value="'+escapeHtml(p?.name||"")+'"></label><label>Category<select id="applianceCategory"><option value="washer">Washing machine</option><option value="purifier">Water purifier</option><option value="other">Other appliance</option></select></label><button class="primary">Save care item</button> '+(p?'<button type="button" id="removeAppliance">Delete care item and its records</button>':'')+' <button type="button" onclick="closeInAppModal()">Cancel</button></form>');
   const hasVisits=Boolean(p?.records.length);
   const category=p?.category||categoryOf(p?.name||"");
-  if(p && familyCategorySupported(category) && !$id("applianceCategory").querySelector('option[value="'+category+'"]')){const o=document.createElement("option");o.value=category;o.textContent=category.replaceAll("_"," ");$id("applianceCategory").append(o);}
+  familyOptions.forEach(option=>{if(!$id("applianceCategory").querySelector('option[value="'+option.id+'"]')){const o=document.createElement("option");o.value=option.id;o.textContent=option.title;$id("applianceCategory").append(o);}});
   if(p)$id("applianceCategory").value=category==="unknown"?"other":category;
   // A profile carrying visits cannot be renamed or reclassified as another appliance.
   $id("applianceLabel").readOnly=hasVisits;$id("applianceCategory").disabled=hasVisits;
-  if(hasVisits)$id("applianceForm").querySelector("h2").after(node("p","Saved visits keep their original appliance identity."));
+  if(hasVisits)$id("applianceForm").querySelector("h2").after(node("p","Saved visits keep their original care item identity."));
   $id("applianceForm").onsubmit=e=>{
     e.preventDefault();const name=$id("applianceLabel").value.trim(),kind=$id("applianceCategory").value;
     if(!name||Object.values(state.appliances).some(item=>item.id!==id&&item.name.toLowerCase()===name.toLowerCase())){showToast("Choose a distinct appliance label.");return;}
-    if(!hasVisits && commit(data=>{const item=data.appliances[id]||profileFor(data,name);item.name=name;item.category=kind;})){render();renderHubOverview();}
+    if(!hasVisits && commit(data=>{const item=data.appliances[id]||profileFor(data,name);item.name=name;item.category=kind;item.kind=familyOptions.find(o=>o.id===kind)?.kind||"asset";})){render();renderHubOverview();}
     closeInAppModal();
   };
   if(p)$id("removeAppliance").onclick=()=>{
-    if(confirm("Delete this appliance, its visits and its plans from this browser?")&&commit(data=>{delete data.appliances[id];})){
+    if(confirm("Delete this care item, its visits and its plans from this browser?")&&commit(data=>{delete data.appliances[id];})){
       closeInAppModal();navigateTo("centre");renderHubOverview();
     }
   };
@@ -89,8 +89,10 @@ function editHubPlan(id){
 }
 function renderHubOverview(){
   const profiles=Object.values(state.appliances);
+  const upcoming=profiles.filter(p=>p.reminder||p.planDate).sort((a,b)=>([a.reminder,a.planDate].filter(Boolean).sort()[0]||"").localeCompare([b.reminder,b.planDate].filter(Boolean).sort()[0]||""));
+  $id("homeUpcoming").innerHTML=upcoming.length?'<h2>Upcoming care</h2>'+upcoming.map(planLine).join("")+'<small>Personal dates only · no notifications or reservations.</small>':"";
   $id("homeSaved").innerHTML='<h2>Saved care subjects</h2>'+(profiles.length?profiles.map(p=>'<button class="hub-row" onclick="navigateTo(\'history\',\''+p.id+'\')"><span><b>'+escapeHtml(p.name)+'</b><small>'+p.records.length+' saved visits</small></span> ›</button>').join(""):'<p class="hub-empty">Your saved care records will appear here after your first report.</p>')+
-    (profiles.some(p=>p.reminder||p.planDate)?'<h2>Upcoming plans</h2>'+profiles.filter(p=>p.reminder||p.planDate).map(planLine).join(""):"");
+    (upcoming.length?'<p class="small">Manage your upcoming care above.</p>':"");
   $id("profileSettings").innerHTML='<div class="hub-card"><h2>Service preferences</h2><p>Choose a timing or communication preference for care advice.</p>'+
     ['Morning','Afternoon','Explain options first','Fragrance-free products'].map(v=>'<label class="hub-choice"><input type="checkbox" value="'+v+'" '+(state.personalCarePreferences.includes(v)?'checked':'')+'> '+v+'</label>').join("")+
     '</div><div class="hub-card"><h3>Your saved information</h3><p>Stored in this browser on this device. Use only non-sensitive service details.</p><button class="light" onclick="openExportModal()">Export summary</button> <button class="light" onclick="resetDemoData()">Delete local data</button></div>';
@@ -117,10 +119,14 @@ function interpretHub(text,prior){
   if(detected.length>1)return {category:"unknown",signals:["unclear"],component:"unknown"};
   if(/medical|injur(?:y|ed)|pregnan|allerg|diagnos|pain relief|chest pain/i.test(text) && ["women_grooming","women_spa","men_grooming","men_massage"].includes(category))return {category:"other",signals:["unclear"],component:"unknown"};
   if(detected.length===1 && explicitFamilyRequest(category,text))signals.push("service_request");
+  if(prior?.waiting && category==="pest" && /kitchen|bathroom/i.test(text) && !/other area/i.test(text))signals.push("service_request");
   // An ordinary repeat grooming/cleaning request is not a warranty claim.
   if(signals.includes("service_request") && ["women_grooming","women_spa","men_grooming","men_massage","cleaning"].includes(category) && !/warranty|cover(age|ed)?\b|redo|rework|not done|poor service/i.test(text))signals=signals.filter(s=>s!=="recurrence");
+  if(category==="pest" && /termites|bed bugs/i.test(text))return {category:"other",signals:["scope_unknown"],component:"unknown"};
+  if(category==="pest" && !/kitchen|bathroom/i.test(text))signals.push("scope_unknown");
+  if(category==="men_grooming" && /beard|shav/i.test(text) && !/haircut|hair cut/i.test(text))signals.push("scope_unknown");
   if(category==="cleaning" && /bathroom|toilet/i.test(text) && !/home|apartment|flat|house|whole/i.test(text))signals.push("scope_unknown");
-  if(["carpenter","cleaning"].includes(category) && /ceiling mounting|other work|bathroom only/i.test(text) && prior?.waiting)return {category:"other",signals:["scope_unknown"],component:"unknown"};
+  if(["carpenter","cleaning","pest","men_grooming"].includes(category) && /ceiling mounting|other work|bathroom only|other area|beard only/i.test(text) && prior?.waiting)return {category:"other",signals:["scope_unknown"],component:"unknown"};
   if(category==="carpenter" && !/wall.*shelf|shelf.*wall/i.test(text))signals.push("scope_unknown");
   if(/not working (normally|fine)|not resolved|still (noisy|leaking)|stopped working/i.test(text)){
     signals=signals.filter(v=>v!=="resolved");if(!signals.includes("failure"))signals.push("failure");
@@ -128,7 +134,7 @@ function interpretHub(text,prior){
   if(/washer|washing machine/i.test(text)&&/water purifier/i.test(text))return {category:"unknown",signals:["unclear"],component:"unknown"};
   const part=text.match(/\b(bearing|pump|filter|motor)s?\b/i)?.[1]?.toLowerCase();
   const same=prior?.category===category||prior?.category==="unknown";
-  if(same && prior?.waiting)signals=[...new Set([...prior.signals.filter(s=>s!=="unclear" && !(s==="scope_unknown" && signals.includes("service_request"))),...signals])];
+  if(same && prior?.waiting)signals=[...new Set([...prior.signals.filter(s=>s!=="unclear" && !(s==="scope_unknown" && signals.includes("service_request") && !signals.includes("scope_unknown"))),...signals])];
   if(/don.t know which part|not sure which part/i.test(text))signals.push("unknown_part");
   return {category,signals:signals.length?signals:["unclear"],component:part||(same&&prior?.waiting?prior.component:"unknown")||"unknown"};
 }

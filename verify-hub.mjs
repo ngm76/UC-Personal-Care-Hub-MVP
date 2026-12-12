@@ -20,7 +20,7 @@ export async function verifyHub({evaluate,waitFor,capture,cdp,origin,live=false}
   await fill("hubReminder","2027-02-15");await fill("hubPlanDate","2027-02-20");
   assert.equal(await evaluate("!!document.querySelector('#hubPro')"),true,"A source-labelled demo professional must remain selectable alongside an external record");
   await click("#hubPro");
-  await click("#hubPlanForm .primary");await go("home");await waitFor("document.querySelector('#homeSaved').innerText.includes('2027-02-15')");
+  await click("#hubPlanForm .primary");await go("home");await waitFor("document.querySelector('#homeUpcoming').innerText.includes('2027-02-15')");
   await capture("hub-home-saved","mobile");
   await go("profile");await click("#profileSettings input[value='Morning']");await capture("hub-profile","mobile");
   await cdp("Page.reload",{});await waitFor("document.readyState==='complete' && document.querySelector('#profileSettings input')?.checked");
@@ -65,7 +65,7 @@ export async function verifyHub({evaluate,waitFor,capture,cdp,origin,live=false}
   }
   await go("care");await capture("hub-centre","mobile");
   await click(`button[onclick="editHubPlan('${id}')"]`);await click("#clearHubPlan");
-  await go("home");assert.doesNotMatch(await evaluate("document.querySelector('#homeSaved').innerText"),/2027-02-15/);
+  await go("home");assert.doesNotMatch(await evaluate("document.querySelector('#homeUpcoming').innerText"),/2027-02-15/);
   await go("profile");await evaluate("window.confirm=()=>true");
   await click("#profileSettings button[onclick='resetDemoData()']");
   assert.equal(await evaluate("localStorage.getItem('uc-care-passport-v2')"),null);
