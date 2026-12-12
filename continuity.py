@@ -96,6 +96,9 @@ def allowed_tools(d, records):
         return ["get_service_history"]
     if sig <= {"unclear"}:
         return ["clarify"]
+    # Explicit installation already specifies the work; do not offer clarification.
+    if "installation" in sig and not (sig & {"noise", "low_flow", "leak", "failure", "unclear"}):
+        return ["get_service_options"]
     if "noise" in sig and "spin" not in sig:
         return ["clarify", "get_service_history"] if records else ["clarify"]
     return ["get_service_options", "clarify"]
