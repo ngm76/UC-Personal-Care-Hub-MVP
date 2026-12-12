@@ -86,3 +86,20 @@ Targeted live correction run (initial attempt): model `openai/gpt-oss-20b`, prom
 | I want wall panels | — | Not executed | — | — | Pending |
 
 All three successful responses used mode groq and returned zero evidence references. Successful-turn total 791 tokens; mean latency 456.33 ms. Initial run 3 pass, 1 execution error, 2 not executed. Failure cause is unconfirmed because upstream diagnostic was not captured. Suite stopped without retry. Do not pool incomplete run as 6/6 or claim a semantic failure based on HTTP status alone. A test-only resume switch permits one separately authorised run of the remaining three cases after checking free-tier allowance; original error remains in evidence. Main protected, no product changes or deployment.
+
+
+### Targeted live correction run — resumed cases, 13 December 2026 IST
+
+User-supplied local PowerShell screenshot shows HUB_LIVE_ENABLED=1, HUB_VERIFY_LIVE=1, HUB_VERIFY_DISCOVERY=1 and HUB_DISCOVERY_RESUME=1, followed by PASS 3 live discovery scenarios. Application source unchanged from 3eb9b60; test-only resume added at 07f298c. All three cases returned HTTP 200, mode groq, model openai/gpt-oss-20b, prompt continuity-v2, tool get_service_options, outcome Possible service option, evidenceCount 0.
+
+| Case | HTTP | ms | Tokens | Result |
+|---|---:|---:|---:|---|
+| Can someone install a wall shelf? | 200 | 355 | 277 | Pass on retry |
+| There is damp wall seepage | 200 | 486 | 276 | Pass |
+| I want wall panels | 200 | 557 | 261 | Pass |
+
+Resume: 3/3 passed, 814 reported tokens, mean successful latency 466 ms. Across the initial and resumed targeted batches, 6/6 distinct synthetic scenarios eventually passed, with 6 successful responses in 7 live-path attempts (one original HTTP 503, unknown cause and unknown token use). Successful-turn total 1,605 tokens; mean 461.17 ms. The original failure is retained and was not a confirmed semantic error. No product correction was made between attempts.
+
+Cumulative v1.1 evidence across application checkpoints: Evaluations A+B 12/12 successful live scenarios, targeted corrections 6/6 eventually successful, one deterministic safety bypass, one live-path execution error. 18 successful live responses out of 19 live-path attempts, 4,793 reported successful-turn tokens, mean successful browser-to-API latency 406.11 ms. These are small bounded synthetic test runs across checkpoints, not a single latest-build benchmark or unrestricted semantic accuracy estimate. No retention uplift, independent usability, production latency or actual transactions established.
+
+Remaining gates: confirm latest Python regression output, final manual mobile customer journey review, final F01–F20 reconciliation against actual observed behaviour, central acceptance, Render Free deployment and hosted evaluator smoke test. No further paid/provider testing or feature expansion needed unless a specific release defect requires it. Main protected.
