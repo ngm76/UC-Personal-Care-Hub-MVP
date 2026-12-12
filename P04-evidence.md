@@ -46,3 +46,25 @@ Six of six live cases passed; one of one deterministic safety cases passed. Tota
 Interpretation: this is a small, synthetic, bounded routing and execution assessment. The browser extracts typed signals; the server constrains permitted tools, validates the model's structured plan, and renders deterministic guidance. These six cases use single-tool scopes, so they do not establish unconstrained tool-choice accuracy, general language understanding, customer usefulness or retention uplift. No actual booking occurred.
 
 Evaluation B, manual mobile customer walkthrough, final regression, central product acceptance and hosted release remain pending. Preserve the earlier P04 results separately; do not pool them into the v1.1 evaluation count. Main remains protected.
+
+
+## v1.1 Live Evaluation B — 13 December 2026 (IST)
+
+Evidence: user-supplied PowerShell screenshot of the local browser run after fast-forwarding to `d6522ba` (documentation-only change from application checkpoint `06e0ce8`). Expected cases defined in `verify-hub.mjs` before execution. The final P04 browser assertion reported PASS. Central acceptance of Evaluation B remains pending.
+
+Provider: Groq; model `openai/gpt-oss-20b`; prompt `continuity-v2`. Latencies are browser-to-API measurements; tokens are provider-reported totals. All cases are synthetic.
+
+| Customer turn | Expected tool / outcome | Observed tool / outcome | Returned evidence | HTTP | ms | Tokens | Result |
+|---|---|---|---|---:|---:|---:|---|
+| My washing machine is making noise again after a recent repair. | check_warranty_conditions / Clarification needed | check_warranty_conditions / Clarification needed | 2 selected washer visits | 200 | 214 | 266 | Pass |
+| Bearing | check_warranty_conditions / Possible coverage | check_warranty_conditions / Possible coverage | 1 demo bearing report | 200 | 447 | 269 | Pass |
+| Install a new water purifier | get_service_options / Possible service option | get_service_options / Possible service option | None | 200 | 303 | 263 | Pass |
+| Washing machine service history | get_service_history / Service history | get_service_history / Service history | 2 selected washer visits | 200 | 511 | 258 | Pass |
+| My washing machine is noisy | clarify / Clarification needed | clarify / Clarification needed | None | 200 | 441 | 253 | Pass |
+| Only during the spin cycle | get_service_options / Possible service option | get_service_options / Possible service option | None | 200 | 298 | 268 | Pass |
+
+All six responses reported mode groq. Six of six passed; mean latency 369 ms, range 214–511 ms, total 1,577 tokens. The final browser assertion also covers fictional report review/save, external visit, plans, preferred professional, preferences, persistence, warranty, new service, scope isolation and reset. Possible coverage is not approval of a real warranty claim.
+
+Combined v1.1 A+B: 12/12 bounded live turns and 1/1 deterministic safety bypass passed (13/13 total synthetic scenarios), 3,188 live tokens, mean live browser-to-API latency 378.58 ms, range 214–546 ms. Earlier P04 results are excluded from these totals. Most cases have single-tool scopes; the spin-cycle case permits a choice between recommendation and clarification. These results do not establish general semantic accuracy, independent customer usability, real retention outcomes, hosted availability or production latency.
+
+Feature expansion is frozen per central direction. Next: manual mobile-first integrated walkthrough, essential fixes only, final regression, final F01–F20 reconciliation and central product/release acceptance before deploying. Main remains protected.
