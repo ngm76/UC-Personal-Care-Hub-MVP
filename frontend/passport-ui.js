@@ -225,85 +225,23 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
     }
 
     function renderScreenCentre() {
-      return `
-        <!-- Top App Bar -->
-        <div class="sticky top-0 z-20 bg-white border-b border-gray-200 px-4 py-3.5 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-bold tracking-tight text-[#111111]">My Care</span>
-          </div>
-          <button onclick="navigateTo('report')" class="text-xs font-medium text-[#59606B] hover:text-[#111111]">Open service report</button>
-        </div>
-
-        <div class="p-4 space-y-5 pb-8 animate-fade-up">
-          <div>
-            <h1 class="text-xl font-bold text-[#111111] font-display tracking-tight">Your home and personal care</h1>
-            <p class="text-xs text-[#59606B] mt-1">Only visits and preferences you save appear here.</p>
-          </div>
-
-          <!-- Section: Appliances -->
-          <section class="space-y-2.5">
-            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-[#59606B] px-0.5">Saved care subjects</h2>
-
-${Object.values(state.appliances).map(ac=>`<button onclick="navigateTo('history', '${ac.id}')" class="w-full text-left bg-white rounded-2xl border border-gray-200 p-4 hover:border-gray-300 shadow-xs transition-all flex items-center justify-between gap-3 group">
-              <div class="flex items-start gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-xl bg-[#F7F7F9] border border-gray-200 flex items-center justify-center shrink-0 text-[#111111]">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8a2 2 0 012-2h14a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2V8zm4 4h10M8 18l-1 2m5-2v2m4-2l1 2"/></svg>
-                </div>
-                <div class="min-w-0">
-                  <p class="text-sm font-semibold text-[#111111]">${escapeHtml(ac.name)}</p>
-                  <p class="text-xs text-[#59606B] mt-0.5">Last service: ${escapeHtml(ac.records.length ? ac.records[0].date || "Date unknown" : "No visits")} · ${ac.records.length} ${ac.records.length === 1 ? 'record' : 'records'}</p>
-                  <span class="inline-flex items-center gap-1 text-xs font-semibold text-[#111111] mt-1.5 group-hover:translate-x-0.5 transition-transform">
-                    View history
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-                  </span>
-                </div>
-              </div>
-            </button>
-
-`).join('') || '<p>No profiles saved. Save a report or add an external visit first.</p>'}          </section>
-
-          <!-- Section: Personal care -->
-          <section class="space-y-2.5">
-            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-[#59606B] px-0.5">Personal care</h2>
-            <button onclick="location.hash='#care/personal'" class="w-full text-left bg-white rounded-2xl border border-gray-200 p-4 hover:border-gray-300 shadow-xs transition-all flex items-center justify-between gap-3">
-              <div class="flex items-start gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-xl bg-[#F7F7F9] border border-gray-200 flex items-center justify-center shrink-0 text-[#111111]">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
-                </div>
-                <div class="min-w-0">
-                  <p class="text-sm font-semibold text-[#111111]">Salon and grooming</p>
-                  <p class="text-xs text-[#59606B] mt-0.5">Saved preferences and service notes (${state.personalCarePreferences.length})</p>
-                </div>
-              </div>
-              <svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-            </button>
-          </section>
-
-          <!-- Section: Other providers -->
-          <section class="space-y-2.5">
-            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-[#59606B] px-0.5">Other providers</h2>
-            <div class="bg-white rounded-2xl border border-gray-200 p-4 space-y-3 shadow-xs">
-              <div class="flex items-start gap-2.5">
-                <svg class="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                <p class="text-xs text-[#59606B] leading-relaxed">Keep records from local technicians or manufacturers separate from UC records.</p>
-              </div>
-              <button onclick="openAddExternalModal()" class="w-full py-2.5 px-3 rounded-xl bg-[#F7F7F9] hover:bg-gray-200/70 border border-gray-200 text-xs font-semibold text-[#111111] transition-colors flex items-center justify-center gap-1.5">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-                <span>Add external record</span>
-              </button>
-            </div>
-          </section>
-
-          <!-- Data Control Footer -->
-          <footer class="pt-3 border-t border-gray-200 space-y-2.5">
-            <p class="text-[11px] text-[#59606B] text-center">Edit, export or remove optional profile records</p>
-            <div class="grid grid-cols-2 gap-2">
-              <button onclick="openExportModal()" class="py-2 px-3 rounded-xl bg-white border border-gray-200 hover:bg-gray-50 text-xs font-semibold text-[#111111] transition-colors">Export Summary</button>
-              <button onclick="resetDemoData()" class="py-2 px-3 rounded-xl bg-white border border-gray-200 hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-xs font-semibold text-[#59606B] transition-colors">Delete all local data</button>
-            </div>
-          </footer>
-        </div>
-      `;
+      const profiles=Object.values(state.appliances);
+      const groupOf=p=>p.kind||familyOptions.find(o=>o.id===(p.category||categoryOf(p.name)))?.kind||"asset";
+      const groups=[["asset","Appliances & home assets"],["space","Home areas"],["personal","Personal care"],["project","Home improvement projects"]];
+      const upcoming=profiles.filter(p=>p.reminder||p.planDate).sort((a,b)=>[a.reminder,a.planDate].filter(Boolean).sort()[0].localeCompare([b.reminder,b.planDate].filter(Boolean).sort()[0]));
+      const recordCount=profiles.reduce((n,p)=>n+p.records.length,0);
+      const externalCount=profiles.reduce((n,p)=>n+p.records.filter(r=>r.source==="External customer record").length,0);
+      const warranty=profiles.filter(p=>p.records.some(r=>r.expires||r.warrantyFlag&&!/^(not documented|not confirmed)/i.test(r.warrantyFlag)));
+      const preferred=profiles.filter(p=>p.preferredPro);
+      function item(p){
+        return '<article class="care-item"><button class="care-item-main" onclick="navigateTo(\'history\',\''+p.id+'\')"><b>'+escapeHtml(p.name)+'</b><small>'+p.records.length+' '+(p.records.length===1?'record':'records')+' · '+escapeHtml(p.records[0]?.date|| (p.records.length?'Date unknown':'No visits'))+'</small><span>View history ›</span></button><div class="care-item-actions"><button class="light" onclick="editHubPlan(\''+p.id+'\')">Plan care</button><button class="light" onclick="editAppliance(\''+p.id+'\')">Manage</button></div></article>';
+      }
+      const links=items=>items.map(p=>'<button class="hub-row" onclick="navigateTo(\'history\',\''+p.id+'\')">'+escapeHtml(p.name)+' ›</button>').join("");
+      return '<div class="care-centre"><h1 class="care-heading">Your home and personal care</h1><p class="small">Keep track of past visits and plan future care on your terms.</p><div class="care-actions"><button class="primary" onclick="openAddExternalModal(null)">Add external record</button><button class="light" onclick="editAppliance()">Add care item</button></div>'+
+        '<section class="care-section"><h2>Upcoming care</h2>'+(upcoming.length?upcoming.map(planLine).join(""):'<p class="hub-empty">No dates planned. Choose a care item to set your own reminder or tentative visit.</p>')+'<p class="small">Dates you choose · no bookings or notifications.</p></section>'+
+        groups.map(([kind,title])=>'<section class="care-section"><h2>'+title+'</h2>'+(profiles.filter(p=>groupOf(p)===kind).map(item).join("")||'<p class="small">Nothing saved here yet.</p>')+(kind==="personal"?'<button class="hub-row" onclick="location.hash=\'#care/personal\'"><span><b>Salon and grooming</b><small>'+state.personalCarePreferences.length+' saved preferences</small></span> ›</button>':'')+'</section>').join("")+
+        '<section class="care-section"><h2>Service history</h2><p class="small">'+recordCount+' saved visits · '+externalCount+' customer-reported external records</p><h3>Documented warranty information</h3>'+(warranty.length?links(warranty):'<p class="small">No warranty details documented. Coverage is never assumed.</p>')+'<h3>Preferred professionals</h3>'+(preferred.length?preferred.map(planLine).join(""):'<p class="small">Choose a recorded demo professional from Plan care.</p>')+'</section>'+
+        '<section class="care-section"><h2>Your information</h2><p class="small">Saved only on this browser. You control what to keep.</p><div class="care-actions"><button class="light" onclick="openExportModal()">Export Summary</button><button class="light" onclick="resetDemoData()">Delete all local data</button></div><button class="light legacy-action" onclick="navigateTo(\'report\')">Open service report</button></section></div>';
     }
 
     // -----------------------------------------------------------------------
@@ -538,7 +476,7 @@ ${Object.values(state.appliances).map(ac=>`<button onclick="navigateTo('history'
         root.innerHTML = renderScreenReport();
       } else if (state.activeScreen === 'centre') {
         root.innerHTML = renderScreenCentre();
-        root.insertAdjacentHTML("beforeend",hubPlans());
+        // The grouped care centre now includes planning and management actions.
       } else if (state.activeScreen === 'washer-report') {
         root.innerHTML=washerReportView();
       } else if (state.activeScreen === 'history') {

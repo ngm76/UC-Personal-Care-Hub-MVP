@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}){
+  await cdp("Page.navigate",{url:origin+"#ask"});
+  await waitFor("document.readyState==='complete' && familyOptions.length===15");
+  await evaluate("("+function(){
+    window.discoveryEvidence=[];
+    const original=window.fetch;
+    window.fetch=async (...args)=>{
+      const t=performance.now(), response=await original(...args);
+      if(String(args[0]).endsWith("/api/continuity")){
+        const d=JSON.parse(args[1].body), a=await response.clone().json();
+        window.discoveryEvidence.push({status:response.status,category:d.category,signals:d.signals,tool:a.tool,outcome:a.outcome,mode:a.mode,model:a.model,prompt:a.prompt_version,tokens:a.tokens,ms:Math.round(performance.now()-t),evidenceCount:a.evidence?.length});
+      }return response;
+    };
+  }.toString()+")()");
+  const direct=[
+    ["plumber","kitchen tap is leaking"],["pest","Cockroaches in my kitchen"],
+    ["women_spa","I'd like a women's spa massage"],["carpenter","Can someone install a wall shelf?"],
+    ["waterproofing","There is damp wall seepage"],["wall_panels","I want wall panels"],
+    ["ac","My air conditioner is not cooling"],["washer","Washing machine installation"],
+    ["purifier","Install a new RO"],["cleaning","Deep clean my flat"],["women_grooming","Eyebrow threading"],
+    ["men_grooming","Haircut for men"],["men_massage","Massage for men"],["electrician","My switchboard is not working"],["painting","Repaint my living room"]
+  ];
+  const cases=(live?direct.slice(0,6):direct).map(([category,prompt])=>({category,prompt,tool:"get_service_options",outcome:"Possible service option"}));
+  if(!live)cases.push(
+    {category:"plumber",prompt:"Kitchen tap",tool:"clarify",outcome:"Clarification needed"},
+    {category:"pest",prompt:"Pest control",tool:"clarify",outcome:"Clarification needed"},
+    {category:"men_grooming",prompt:"Beard trim",tool:"clarify",outcome:"Clarification needed"},
+    {category:"other",prompt:"Bed bugs",tool:"abstain",outcome:"Outside this catalogue"},
+    {category:"unknown",prompt:"Smoke from my switchboard",tool:"none",outcome:"Safety first"}
+  );
+  let failed=0;
+  for(const c of cases){
+    await evaluate("document.querySelector('#reset').click()");
+    const n=await evaluate("window.discoveryEvidence.length");
+    await evaluate("document.querySelector('#message').value="+JSON.stringify(c.prompt)+";document.querySelector('#form').requestSubmit()");
+    for(let i=0;i<240;i++){
+      if(await evaluate("!busy && (window.discoveryEvidence.length>"+n+" || !document.querySelector('#retry').hidden)"))break;
+      await new Promise(r=>setTimeout(r,100));
+    }
+    const a=await evaluate("window.discoveryEvidence["+n+"] || null");
+    const expectedMode=c.tool==="none"?"safety":live?"groq":"offline";
+    const pass=!!a&&a.status===200&&a.category===c.category&&a.tool===c.tool&&a.outcome===c.outcome&&a.mode===expectedMode&&a.evidenceCount===0;
+    console.log("DISCOVERY EVIDENCE",JSON.stringify({case:c.category,expected:c.tool,passed:pass,...a}));
+    if(!pass)failed++;
+    if(pass&&c.prompt==="kitchen tap is leaking")await capture("tap-discovery-"+expectedMode,"mobile","#thread .hub-answer:last-child");
+    if(!a||[429,503].includes(a.status))throw Error("Provider or rate limit; stopping without retry");
+  }
+  assert.equal(failed,0,"Discovery scenarios failed");
+  console.log("PASS "+cases.length+" "+(live?"live":"offline")+" discovery scenarios");
+}

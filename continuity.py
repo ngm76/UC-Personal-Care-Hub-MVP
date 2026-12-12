@@ -101,7 +101,7 @@ def allowed_tools(d, records):
     if "scope_unknown" in sig:
         return ["clarify"]
     # Explicit installation already specifies the work; do not offer clarification.
-    if "installation" in sig and not (sig & {"noise", "low_flow", "leak", "failure", "unclear"}):
+    if d.category in ("washer", "purifier") and "installation" in sig and not (sig & {"noise", "low_flow", "leak", "failure", "unclear"}):
         return ["get_service_options"]
     if d.category in FAMILY_OPTIONS and d.category not in ("washer", "purifier"):
         return ["get_service_options"] if "service_request" in sig else ["clarify"]
@@ -136,7 +136,7 @@ def decide(d, plan, records, as_of):
         preference = "" if d.preference=="unspecified" else f" Your saved preference is {d.preference}; confirm it with the provider."
         return "Possible service option", f"{option} · demonstration catalogue. This option fits the appliance and requested work. Confirm scope and local availability; an assessment does not establish a replacement is needed."+preference, [], []
     if tool == "get_service_history":
-        return "Service history", "Review the selected visits below. They describe earlier work; the current cause is unknown." if ids else "There are no saved visits for this appliance.", ids, ["Check documented warranty"] if ids else []
+        return "Service history", "Review the selected visits below. They describe earlier work; the current cause is unknown." if ids else "There are no saved visits for this care item.", ids, ["Check documented warranty"] if ids else []
     if tool == "get_maintenance_guidance":
         return "Care guidance", "Monitor the recorded symptom as advised in the report." if any(r.guidance=="monitor" for r in records) else "No scheduled maintenance interval is documented. You can choose a personal reminder.", ids, []
     if tool == "get_customer_preferences":
@@ -147,6 +147,8 @@ def decide(d, plan, records, as_of):
         return "Outside this catalogue", "I have no verified service match for that request in this bounded catalogue.", [], []
     if d.category == "unknown":
         return "Clarification needed", "Which service do you need? Choose one family or describe a specific task.", [], ["Washing machine", "Water purifier", "AC repair", "Home deep cleaning", "Threading", "Haircut for men", "Electrician consultation", "Home painting consultation"]
+    if d.category == "electrician":
+        return "Clarification needed", "Is the issue with a switch, socket or fan? Describe the fixture and what has changed. If there are sparks or smoke, stop using it and seek qualified help.", [], ["Switchboard repair", "Ceiling fan repair"]
     if d.category == "plumber":
         return "Clarification needed", "Is the tap or pipe leaking, is a drain blocked, or is there another plumbing problem? The reference option is a plumber consultation, not a guaranteed repair.", [], ["Leaking tap", "Blocked drain", "Plumber consultation"]
     if d.category == "pest" and "scope_unknown" in d.signals:

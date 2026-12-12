@@ -1,6 +1,7 @@
 import {verifyHub} from "./verify-hub.mjs";
 import {verifyFamilies} from "./verify-families.mjs";
 import {verifyLiveFamilies} from "./verify-live-families.mjs";
+import {verifyDiscovery} from "./verify-discovery.mjs";
 import {verifyPassport} from "./verify-passport.mjs";
 // Run with the project virtual environment active. Edge is used only for UI verification.
 import assert from "node:assert/strict";
@@ -91,6 +92,10 @@ try {
     }
   }
   await waitFor("document.readyState==='complete' && document.querySelectorAll('.service').length===3");
+  if(process.env.HUB_VERIFY_DISCOVERY==="1"){
+    await verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live:liveCheck});
+    await cdp("Browser.close",{}).catch(()=>{});socket.close();
+  }else{
   if(liveCheck && process.env.HUB_VERIFY_FAMILIES==="1"){
     await verifyLiveFamilies({evaluate,waitFor,capture,cdp,origin});
   }else await verifyHub({evaluate,waitFor,capture,cdp,origin,live:liveCheck});
@@ -195,6 +200,7 @@ try {
   for(let i=0;i<6;i++) assert.equal(await post('{"fixture":"synthetic-ping"}'),200);
   assert.equal(await post('{"fixture":"synthetic-ping"}'),429);
   console.log("PASS health, malformed JSON, invalid fixture, extra field, size, media type, request limit");
+  }
   }
 } finally {
   browser?.kill();

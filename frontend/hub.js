@@ -91,6 +91,8 @@ function renderHubOverview(){
   const profiles=Object.values(state.appliances);
   const upcoming=profiles.filter(p=>p.reminder||p.planDate).sort((a,b)=>([a.reminder,a.planDate].filter(Boolean).sort()[0]||"").localeCompare([b.reminder,b.planDate].filter(Boolean).sort()[0]||""));
   $id("homeUpcoming").innerHTML=upcoming.length?'<h2>Upcoming care</h2>'+upcoming.map(planLine).join("")+'<small>Personal dates only · no notifications or reservations.</small>':"";
+  const recent=profiles.flatMap(p=>p.records.map(v=>({p,v}))).sort((a,b)=>b.v.date.localeCompare(a.v.date)).slice(0,3);
+  $id("homeRecent").innerHTML=recent.length?'<h2>Recent saved reports</h2>'+recent.map(({p,v})=>'<button class="hub-row" onclick="navigateTo(\'history\',\''+p.id+'\')"><span><b>'+escapeHtml(p.name)+'</b><small>'+escapeHtml(v.date||"Date unknown")+' · '+escapeHtml(v.source)+'</small></span> ›</button>').join(""):"";
   $id("homeSaved").innerHTML='<h2>Saved care subjects</h2>'+(profiles.length?profiles.map(p=>'<button class="hub-row" onclick="navigateTo(\'history\',\''+p.id+'\')"><span><b>'+escapeHtml(p.name)+'</b><small>'+p.records.length+' saved visits</small></span> ›</button>').join(""):'<p class="hub-empty">Your saved care records will appear here after your first report.</p>')+
     (upcoming.length?'<p class="small">Manage your upcoming care above.</p>':"");
   $id("profileSettings").innerHTML='<div class="hub-card"><h2>Service preferences</h2><p>Choose a timing or communication preference for care advice.</p>'+
@@ -164,7 +166,7 @@ async function sendHubTurn(text){
     if(!resp.ok)throw Error(resp.status===429?"The assistant is at its usage limit. Please try later.":"The assistant could not complete that request. Try again.");
     const a=await resp.json();if(generation!==hubVersion)return;
     hubConversation={...request,ids,profile:active?.id,skipHistory:omitHistory,waiting:a.choices.length>0};
-    const context=$id("contextBar");context.hidden=!active;context.replaceChildren();if(active){context.append(node("span","Using history · "+active.name));const detach=node("button","Remove history");detach.onclick=()=>reset();context.append(detach);}
+    const context=$id("contextBar");context.hidden=!active;context.replaceChildren();if(active){context.append(node("span","Using history · "+active.name+" · "+records.length+" selected visit(s)"));const detach=node("button","Remove history");detach.onclick=()=>reset();context.append(detach);}
     bubble("You",text);const card=node("article","");card.className="hub-card hub-answer";
     card.append(node("small",a.mode==="groq"?"Live AI · Care assistant":a.mode==="safety"?"Safety guidance":"Offline demonstration"),node("h3",a.outcome),node("p",a.message));
     const supporting=records.filter(r=>a.evidence.includes(r.id));

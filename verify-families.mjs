@@ -22,7 +22,7 @@ export async function verifyFamilies({evaluate,waitFor,capture,cdp,origin}){
     ["cleaning","Cleaning & pest control","Furnished apartment - Home deep cleaning","I need a deep clean for my apartment"],
     ["women_grooming","Women's salon & spa","Threading","I need eyebrow threading"],
     ["men_grooming","Men's grooming & massage","Haircut for men","I need a hair cut for men"],
-    ["plumber","Electrician, plumber & carpenter","Plumber consultation","Please fix my leaking tap"],
+    ["plumber","Electrician, plumber & carpenter","Plumber consultation","kitchen tap is leaking"],
     ["painting","Painting & home improvement","Home Painting Consultation","I want to repaint my house"]
   ];
   const count=await visits();
@@ -62,9 +62,28 @@ export async function verifyFamilies({evaluate,waitFor,capture,cdp,origin}){
     assert.equal(await evaluate("hubConversation.category"),id);
     assert.match(await evaluate("document.querySelector('#thread .hub-answer:last-child').innerText"),/Possible service option/);
     assert.equal(await evaluate("!!hubConversation.profile"),false);
+    if(id==="plumber"){
+      // Follow the actual recommendation CTA all the way to a second visit, and retrieve that saved subject.
+      await clickText("#thread button","Review demonstration service");
+      await clickText(modal,"Preview demonstration booking");
+      await clickText(modal,"Confirm demonstration");
+      await clickText(modal,"Simulate completed visit");
+      await clickText(modal,"Review digital report");
+      await capture("tap-journey-report","mobile");
+      // Save as a separate subject to test explicit selection on future history requests.
+      await clickText(modal,"Confirm and save report");
+      await waitFor("state.activeScreen==='history'");
+      await clickText("#appRoot button","Ask about all 1 visits");
+      await clickText("#quick button","Last selected visit");
+      await waitFor("!busy && !!document.querySelector('#thread .hub-answer')");
+      assert.match(await evaluate("document.querySelector('#thread .hub-answer:last-child').innerText"),/Service history/);
+      assert.equal(await evaluate("hubConversation.ids.length"),1);
+      assert.equal(await evaluate("hubConversation.profile===state.selectedApplianceId"),true);
+      await capture("tap-journey-history","mobile","#thread .hub-answer:last-child");
+    }
     console.log("PASS family lifecycle + natural language "+id);
   }
-  assert.equal(await visits(),count+6);
+  assert.equal(await visits(),count+7);
   await go("#ask");
   await evaluate("document.querySelector('#reset').click()");
   await evaluate('document.querySelector("#message").value="Carpenter installation";document.querySelector("#form").requestSubmit()');
@@ -90,7 +109,7 @@ export async function verifyFamilies({evaluate,waitFor,capture,cdp,origin}){
   assert.match(await evaluate("document.querySelector('#thread .hub-answer:last-child').innerText"),/Outside this catalogue/);
   await cdp("Page.reload",{});
   await waitFor("document.readyState==='complete' && familyOptions.length===15");
-  assert.equal(await visits(),count+6);
+  assert.equal(await visits(),count+7);
   await go("#care");
   await capture("families-saved","desktop");
   // Safety takes precedence over multiple competing intents.
