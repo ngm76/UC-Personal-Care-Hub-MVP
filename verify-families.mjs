@@ -64,7 +64,7 @@ export async function verifyFamilies({evaluate,waitFor,capture,cdp,origin}){
     assert.equal(await evaluate("!!hubConversation.profile"),false);
     if(id==="plumber"){
       // Follow the actual recommendation CTA all the way to a second visit, and retrieve that saved subject.
-      await clickText("#thread button","Review demonstration service");
+      await clickText("#thread button","View service");
       await clickText(modal,"Preview demonstration booking");
       await clickText(modal,"Confirm demonstration");
       await clickText(modal,"Simulate completed visit");
@@ -124,7 +124,7 @@ export async function verifyFamilies({evaluate,waitFor,capture,cdp,origin}){
   await evaluate('document.querySelector("#message").value="My AC is sparking and I need a plumber";document.querySelector("#form").requestSubmit()');
   await waitFor("!busy && !!document.querySelector('#thread .hub-answer')");
   assert.match(await evaluate("document.querySelector('#thread .hub-answer:last-child').innerText"),/Safety first/);
-  assert.equal(await evaluate("!![...document.querySelectorAll('#thread button')].find(b=>b.textContent==='Review demonstration service')"),false);
+  assert.equal(await evaluate("!![...document.querySelectorAll('#thread button')].find(b=>b.textContent==='View service')"),false);
   await go("#profile");
   await evaluate("window.confirm=()=>true;resetDemoData()");
   await waitFor("Object.keys(state.appliances).length===0");

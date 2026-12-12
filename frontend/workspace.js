@@ -45,7 +45,7 @@ function route() {
     if (el.hash === "#"+name) el.setAttribute("aria-current","page"); else el.removeAttribute("aria-current");
   });
   renderHubOverview();
-  document.title = ({ask:"Ask AI",care:"My Care",home:"Home",evaluator:"Evaluator tools",profile:"Profile"})[name]+" · UC Personal Care Hub";
+  document.title = ({ask:"Ask AI",care:"My Care",home:"Home",evaluator:"Project information",profile:"Profile"})[name]+" · UC Personal Care Hub";
   window.scrollTo(0,0);
 }
 window.addEventListener("hashchange",route); route();

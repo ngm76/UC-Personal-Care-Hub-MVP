@@ -79,7 +79,7 @@ function editHubPlan(id){
   const pro=(p.records.find(r=>r.details?.reference && r.details.reference===p.preferredPro)||p.records.find(r=>r.details?.reference))?.details?.reference;
   openInAppModal('<form id="hubPlanForm" class="hub-report"><h2>'+escapeHtml(p.name)+'</h2><p>Choose dates for yourself. These plans do not reserve a visit or send a notification. No automatic service interval is assumed.</p><label>Reminder date<input type="date" id="hubReminder" value="'+escapeHtml(p.reminder||"")+'"></label><label>Tentative service date<input type="date" id="hubPlanDate" value="'+escapeHtml(p.planDate||"")+'"></label>'+
     (pro?'<label><input type="checkbox" id="hubPro" '+(p.preferredPro?'checked':'')+'> Prefer '+escapeHtml(pro)+' for a future visit</label>':'')+
-    '<button class="primary">Save plan</button><button type="button" id="clearHubPlan">Clear plan</button><button type="button" onclick="closeInAppModal()">Close</button></form>');
+    '<div class="dialog-actions"><button class="primary">Save plan</button><button type="button" class="light" onclick="closeInAppModal()">Close</button><button type="button" class="danger" id="clearHubPlan">Clear plan</button></div></form>');
   function save(clear){
     if(!commit(data=>{const dest=data.appliances[id];dest.reminder=clear?"":$id("hubReminder").value;
       dest.planDate=clear?"":$id("hubPlanDate").value;dest.preferredPro=!clear&&$id("hubPro")?.checked?pro:"";}))return;
@@ -93,7 +93,7 @@ function renderHubOverview(){
   $id("homeUpcoming").innerHTML=upcoming.length?'<h2>Upcoming care</h2>'+upcoming.map(planLine).join("")+'<small>Personal dates only · no notifications or reservations.</small>':"";
   const recent=profiles.flatMap(p=>p.records.map(v=>({p,v}))).sort((a,b)=>b.v.date.localeCompare(a.v.date)).slice(0,3);
   $id("homeRecent").innerHTML=recent.length?'<h2>Recent saved reports</h2>'+recent.map(({p,v})=>'<button class="hub-row" onclick="navigateTo(\'history\',\''+p.id+'\')"><span><b>'+escapeHtml(p.name)+'</b><small>'+escapeHtml(v.date||"Date unknown")+' · '+escapeHtml(v.source)+'</small></span> ›</button>').join(""):"";
-  $id("homeSaved").innerHTML='<h2>Saved care subjects</h2>'+(profiles.length?profiles.map(p=>'<button class="hub-row" onclick="navigateTo(\'history\',\''+p.id+'\')"><span><b>'+escapeHtml(p.name)+'</b><small>'+p.records.length+' saved visits</small></span> ›</button>').join(""):'<p class="hub-empty">Your saved care records will appear here after your first report.</p>')+
+  $id("homeSaved").innerHTML='<h2>Saved care items</h2>'+(profiles.length?profiles.map(p=>'<button class="hub-row" onclick="navigateTo(\'history\',\''+p.id+'\')"><span><b>'+escapeHtml(p.name)+'</b><small>'+p.records.length+' saved visits</small></span> ›</button>').join(""):'<p class="hub-empty">Your saved care records will appear here after your first report.</p>')+
     (upcoming.length?'<p class="small">Manage your upcoming care above.</p>':"");
   $id("profileSettings").innerHTML='<div class="hub-card"><h2>Service preferences</h2><p>Choose a timing or communication preference for care advice.</p>'+
     ['Morning','Afternoon','Explain options first','Fragrance-free products'].map(v=>'<label class="hub-choice"><input type="checkbox" value="'+v+'" '+(state.personalCarePreferences.includes(v)?'checked':'')+'> '+v+'</label>').join("")+
@@ -167,15 +167,19 @@ async function sendHubTurn(text){
     hubConversation={...request,ids,profile:active?.id,skipHistory:omitHistory,waiting:a.choices.length>0};
     const context=$id("contextBar");context.hidden=!active;context.replaceChildren();if(active){context.append(node("span","Using history · "+active.name+" · "+records.length+" selected visit(s)"));const detach=node("button","Remove history");detach.onclick=()=>reset();context.append(detach);}
     bubble("You",text);const card=node("article","");card.className="hub-card hub-answer";
-    card.append(node("small",a.mode==="groq"?"Live AI · Care assistant":a.mode==="safety"?"Safety guidance":"Offline demonstration"),node("h3",a.outcome),node("p",a.message));
+    card.append(node("small",a.mode==="groq"?"Live AI · Care assistant":a.mode==="safety"?"Safety guidance":"Offline demonstration"),node("h3",a.outcome));
+    if(a.outcome==="Possible service option"){
+      const title=node("h4",a.message.split(" · ")[0]);title.className="recommendation-title";card.append(title);
+    }
+    card.append(node("p",a.message));
     const supporting=records.filter(r=>a.evidence.includes(r.id));
     supporting.forEach(r=>card.append(node("p",r.date+" · "+r.source+" · "+r.workPerformed)));
     const brief=node("button","Review service brief");brief.className="light";brief.onclick=()=>{setBrief([["Request",text],["Next step",a.message],...supporting.map(r=>[r.date||"Undated visit",r.source+" · "+r.workPerformed])]);$id("brief").showModal();};
-    card.append(brief);
     if(a.outcome==="Possible service option"){
-      const preview=node("button","Review demonstration service");preview.className="primary";
+      const preview=node("button","View service");preview.className="primary";
       preview.onclick=()=>openFamilyOption(request.category,request.signals.includes("installation"));card.append(preview);
     }
+    card.append(brief);
     $id("thread").append(card);choices(a.choices);message.value="";statusLine.textContent="";card.scrollIntoView({block:"nearest"});
   }catch(err){if(generation===hubVersion){pending={path:"hub",question:text};statusLine.textContent=err.message+" You can also browse services from Home.";$id("retry").hidden=false;}}
   finally{busy=false;$id("send").disabled=false;}

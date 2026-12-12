@@ -43,12 +43,12 @@ async function loadFamilyOptions(){
   if(!response.ok)throw Error("Catalogue is unavailable.");
   familyOptions=await response.json();return familyOptions;
 }
-function familyModal(title,body){
-  openInAppModal('<article class="hub-report"><p class="hub-kicker">Independent educational prototype</p><h2>'+escapeHtml(title)+'</h2><div id="familyBody"></div><button type="button" class="light" onclick="closeInAppModal()">Close</button></article>');
+function familyModal(title,body,stage=""){
+  openInAppModal('<article class="hub-report"><p class="hub-kicker">Demo service · no real booking</p><h2>'+escapeHtml(title)+'</h2>'+ (stage?'<p class="journey-step">'+escapeHtml(stage)+'</p>':'') +'<div id="familyBody"></div><button type="button" class="light" onclick="closeInAppModal()">Close</button></article>');
   $id("familyBody").append(body);
 }
 function familyButton(label,fn){
-  const btn=document.createElement("button");btn.type="button";btn.className="primary";btn.textContent=label;btn.onclick=fn;return btn;
+  const btn=document.createElement("button");btn.type="button";btn.className=/^(Back|Cancel|Leave|Close)/.test(label)?"light":"primary";btn.textContent=label;btn.onclick=fn;return btn;
 }
 function familyParagraph(text){const p=document.createElement("p");p.textContent=text;return p;}
 function familyGroup(name){
@@ -65,7 +65,7 @@ async function openFamilyOption(id,installation=false){
     familyParagraph("No actual booking, payment or professional allocation will occur."),
     familyButton("Preview demonstration booking",()=>familyPreview(option,installation)),
     familyButton("Back to service family",()=>familyGroup(option.family)));
-  familyModal(option.title,body);
+  familyModal(option.title,body,"1 of 4 · Service details");
 }
 function familyPreview(option,installation){
   const body=document.createElement("div");
@@ -75,7 +75,7 @@ function familyPreview(option,installation){
       familyBooking={id:crypto.randomUUID(),option,installation,stage:"confirmed"};
       familyConfirmed();
     }),familyButton("Cancel preview",()=>openFamilyOption(option.id,installation)));
-  familyModal("Demonstration booking",body);
+  familyModal("Demonstration booking",body,"2 of 4 · Review booking");
 }
 function familyConfirmed(){
   const booking=familyBooking;if(!booking)return;
@@ -86,13 +86,13 @@ function familyConfirmed(){
       if(booking.stage==="confirmed"){booking.stage="completed";booking.date=today();}
       familyCompletion(booking);
     }));
-  familyModal("Demonstration confirmed",body);
+  familyModal("Demonstration confirmed",body,"3 of 4 · Demo confirmed");
 }
 function familyCompletion(booking){
   const body=document.createElement("div");
   body.append(familyParagraph("Simulated in-app notice · Your fictional service report is ready."),
     familyButton("Review digital report",()=>familyReport(booking)));
-  familyModal("Visit completed · demo",body);
+  familyModal("Visit completed · demo",body,"4 of 4 · Simulated completion");
 }
 function familyReportFields(option,installation){
   const unknown="Not documented in this demonstration.";
@@ -115,13 +115,13 @@ function familyReport(booking){
   Object.entries(fields).forEach(([key,value])=>{const item=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=key;dd.textContent=value;item.append(dt,dd);details.append(item);});
   body.append(familyParagraph("Demo visit · "+booking.date),familyParagraph(work),
     familyParagraph("No documented maintenance interval."),familyParagraph("No actual UC transaction or retention event."));
-  body.append(details);
+  const panel=document.createElement("section");panel.className="report-panel";panel.append(familyParagraph("Service details"),details);body.append(panel);
   if(option.kind!=="personal")body.append(familyParagraph("Coverage and materials not documented."));
   if(saved){body.append(familyButton("View saved history",()=>navigateTo("history",saved.id)));}
   else {
     const label=document.createElement("label"),select=document.createElement("select");
-    label.textContent="Save to a care subject (optional) ";
-    const newOption=document.createElement("option");newOption.value="";newOption.textContent="Create a new demo subject";select.append(newOption);
+    label.textContent="Save to a care item (optional) ";
+    const newOption=document.createElement("option");newOption.value="";newOption.textContent="Create a new care item";select.append(newOption);
     Object.values(state.appliances).filter(p=>p.category===option.id).forEach(p=>{
       const o=document.createElement("option");o.value=p.id;o.textContent=p.name;select.append(o);
     });
@@ -138,7 +138,7 @@ function familyReport(booking){
       })){showToast("Demo report saved.");navigateTo("history",profileId);}
     }),familyButton("Leave without saving",()=>closeInAppModal()));
   }
-  familyModal(option.title+" · digital report",body);
+  familyModal(option.title+" · digital report",body,"Report ready · optional save");
 }
 document.addEventListener("DOMContentLoaded",async()=>{
   const root=$id("familyServices");if(!root)return;

@@ -50,13 +50,23 @@
       const backdrop = document.getElementById('inAppModalBackdrop');
       const content = document.getElementById('inAppModalContent');
       content.innerHTML = html;
+      const heading=content.querySelector('h1,h2,h3');
+      if(heading){heading.id="active-dialog-title";content.setAttribute("aria-labelledby",heading.id);}
+      else content.removeAttribute("aria-labelledby");
+      const existing=content.querySelector('button[onclick="closeInAppModal()"] svg');
+      if(existing){existing.closest("button").classList.add("icon-action");existing.closest("button").setAttribute("aria-label","Close dialog");}
+      else {const close=document.createElement("button");close.type="button";close.className="sheet-close icon-action";close.setAttribute("aria-label","Close dialog");close.textContent="×";close.onclick=closeInAppModal;content.prepend(close);}
       backdrop.classList.remove('hidden');
+      content.scrollTop=0;
+      document.body.classList.add("sheet-open");
     }
 
     function closeInAppModal() {
       document.getElementById('inAppModalBackdrop').classList.add('hidden');
+      document.body.classList.remove("sheet-open");
     }
 
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('inAppModalBackdrop').classList.contains('hidden'))closeInAppModal();});
     // Close in-app modal when clicking backdrop
     document.getElementById('inAppModalBackdrop').addEventListener('click', (e) => {
       if (e.target.id === 'inAppModalBackdrop') closeInAppModal();
@@ -239,9 +249,9 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
       const links=items=>items.map(p=>'<button class="hub-row" onclick="navigateTo(\'history\',\''+p.id+'\')">'+escapeHtml(p.name)+' ›</button>').join("");
       return '<div class="care-centre"><h1 class="care-heading">Your home and personal care</h1><p class="small">Keep track of past visits and plan future care on your terms.</p><div class="care-actions"><button class="primary" onclick="openAddExternalModal(null)">Add external record</button><button class="light" onclick="editAppliance()">Add care item</button></div>'+
         '<section class="care-section"><h2>Upcoming care</h2>'+(upcoming.length?upcoming.map(planLine).join(""):'<p class="hub-empty">No dates planned. Choose a care item to set your own reminder or tentative visit.</p>')+'<p class="small">Dates you choose · no bookings or notifications.</p></section>'+
-        groups.map(([kind,title])=>'<section class="care-section"><h2>'+title+'</h2>'+(profiles.filter(p=>groupOf(p)===kind).map(item).join("")||'<p class="small">Nothing saved here yet.</p>')+(kind==="personal"?'<button class="hub-row" onclick="location.hash=\'#care/personal\'"><span><b>Salon and grooming</b><small>'+state.personalCarePreferences.length+' saved preferences</small></span> ›</button>':'')+'</section>').join("")+
-        '<section class="care-section"><h2>Service history</h2><p class="small">'+recordCount+' saved visits · '+externalCount+' customer-reported external records</p><h3>Documented warranty information</h3>'+(warranty.length?links(warranty):'<p class="small">No warranty details documented. Coverage is never assumed.</p>')+'<h3>Preferred professionals</h3>'+(preferred.length?preferred.map(planLine).join(""):'<p class="small">Choose a recorded demo professional from Plan care.</p>')+'</section>'+
-        '<section class="care-section"><h2>Your information</h2><p class="small">Saved only on this browser. You control what to keep.</p><div class="care-actions"><button class="light" onclick="openExportModal()">Export Summary</button><button class="light" onclick="resetDemoData()">Delete all local data</button></div><button class="light legacy-action" onclick="navigateTo(\'report\')">Open service report</button></section></div>';
+        groups.filter(([kind])=>kind==="personal"||profiles.some(p=>groupOf(p)===kind)).map(([kind,title])=>'<section class="care-section"><h2>'+title+'</h2>'+(profiles.filter(p=>groupOf(p)===kind).map(item).join("")||'')+(kind==="personal"?'<button class="hub-row" onclick="location.hash=\'#care/personal\'"><span><b>Salon and grooming</b><small>'+state.personalCarePreferences.length+' saved preferences</small></span> ›</button>':'')+'</section>').join("")+
+        '<section class="care-section"><h2>Service history</h2><p class="small">'+recordCount+' saved visits · '+externalCount+' customer-reported external records</p>'+links(profiles.filter(p=>p.records.length).sort((a,b)=>(b.records[0].date||"").localeCompare(a.records[0].date||"")).slice(0,3))+'<h3>Documented warranty information</h3>'+(warranty.length?links(warranty):'<p class="small">No warranty details documented. Coverage is never assumed.</p>')+'<h3>Preferred professionals</h3>'+(preferred.length?preferred.map(planLine).join(""):'<p class="small">Choose a recorded demo professional from Plan care.</p>')+'</section>'+
+        '<section class="care-section"><h2>Your information</h2><p class="small">Saved only on this browser. You control what to keep.</p><div class="care-actions"><button class="light" onclick="openExportModal()">Export Summary</button><button class="danger" onclick="resetDemoData()">Delete all local data</button></div><button class="light legacy-action" onclick="navigateTo(\'report\')">Open service report</button></section></div>';
     }
 
     // -----------------------------------------------------------------------
@@ -249,13 +259,13 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
     // -----------------------------------------------------------------------
     function renderScreenHistory() {
       const appliance = state.appliances[state.selectedApplianceId];
-      const summaryText = state.aiHistorySummary[appliance.id] || 'Select visits and refresh to generate a mock interpretation.';
+      const summaryText = state.aiHistorySummary[appliance.id] || 'Select records to see a summary or ask about your history.';
 
       return `
         <!-- Top App Bar -->
         <div class="sticky top-0 z-20 bg-white border-b border-gray-200 px-4 py-3.5 flex items-center justify-between">
           <div class="flex items-center gap-2">
-            <button onclick="navigateTo('centre')" class="p-1 -ml-1 rounded-lg hover:bg-gray-100 text-[#111111]" aria-label="Back">
+            <button onclick="navigateTo('centre')" class="icon-action" aria-label="Back">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
             </button>
             <span class="text-xs font-bold tracking-tight text-[#111111]">My Care</span>
@@ -267,10 +277,11 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
 
         <div class="p-4 space-y-4 pb-8 animate-fade-up">
           <div class="flex items-center justify-between">
-            <h1 class="text-lg font-bold text-[#111111] font-display">Service timeline</h1>
+            <h1 class="text-lg font-bold text-[#111111] font-display">Service history</h1>
             <span class="text-xs text-[#59606B]">${appliance.records.length} ${appliance.records.length === 1 ? 'record' : 'records'}</span>
           </div>
 
+          <div class="history-actions"><button class="light" onclick="editHubPlan(\x27${appliance.id}\x27)">Plan care</button><button class="light" onclick="editAppliance(\x27${appliance.id}\x27)">Manage care item</button></div>
           ${appliance.records.length === 0 ? `
             <!-- Empty State (e.g., Washing machine) -->
             <div class="bg-white rounded-2xl border border-dashed border-gray-300 p-6 text-center space-y-3">
@@ -310,9 +321,9 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
                       `}
                     </div>
 
-<label class="text-xs"><input class="visit-selection" type="checkbox" ${selection.has(rec.id)?"checked":""} onchange="selectRecord('${rec.id}',this.checked)"> Include in AI context</label>
-<button class="text-xs underline" onclick="editRecord('${appliance.id}','${rec.id}')">Edit</button>
-<button class="text-xs underline" onclick="removeRecord('${appliance.id}','${rec.id}')">Remove</button>
+<label class="text-xs"><input class="visit-selection" type="checkbox" ${selection.has(rec.id)?"checked":""} onchange="selectRecord('${rec.id}',this.checked)"> Let the assistant use this service record</label>
+<button class="light" onclick="editRecord('${appliance.id}','${rec.id}')">Edit</button>
+<button class="danger" onclick="removeRecord('${appliance.id}','${rec.id}')">Remove</button>
                   </div>
 
                   <p class="text-xs text-[#111111] mt-2 leading-relaxed">${escapeHtml(rec.workPerformed)}</p>
@@ -336,7 +347,7 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-1.5 text-[#4F46E5]">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
-                  <span class="text-xs font-bold tracking-tight">Selected visit summary</span>
+                  <span class="text-xs font-bold tracking-tight">Service details</span>
                 </div>
                 <button id="btnRefreshSummary" onclick="refreshAiHistorySummary('${appliance.id}')" class="text-[11px] font-semibold text-[#4F46E5] hover:underline">Refresh selected</button>
               </div>
@@ -366,7 +377,7 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
           <p>Describe what happened. Keep names, addresses and contact details out.</p><label for="externalNotes">Describe the past service</label><textarea id="externalNotes" maxlength="1200" rows="2" class="w-full border rounded-xl p-2.5"></textarea>
           <button type="button" onclick="draftExternal(this)" class="border rounded-xl p-2">Create editable draft</button><p id="extReview" hidden>Review your wording below. Dates, provider and warranty are optional and are never inferred.</p>
           <div>
-            <label class="block text-[11px] font-semibold text-[#59606B] mb-1">Care subject (appliance, area, person-free profile or project)</label>
+            <label class="block text-[11px] font-semibold text-[#59606B] mb-1">Care item (appliance, area, personal care or project)</label>
 <input id="extAppliance" list="knownProfiles" maxlength="80" required value="${escapeHtml(state.appliances[defaultApplianceId]?.name || '')}" class="w-full border rounded-xl p-2.5"><datalist id="knownProfiles">${Object.values(state.appliances).map(p=>'<option value="'+escapeHtml(p.name)+'">').join('')}</datalist>
             <label for="extCategory">Service type (for a new care subject)</label><select id="extCategory"><option value="">Infer from label / keep existing subject type</option>${familyOptions.map(o=>`<option value="${o.id}">${escapeHtml(o.title)}</option>`).join("")}<option value="other">Other / unknown</option></select>
           </div>
@@ -417,7 +428,7 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
             ${prefs.length === 0 ? `<p class="text-xs text-[#59606B] italic">No preferences saved.</p>` : prefs.map((p, idx) => `
               <div class="flex items-center justify-between gap-2 bg-[#F7F7F9] rounded-xl px-3 py-2 border border-gray-200">
                 <span class="text-xs text-[#111111]">${escapeHtml(p)}</span>
-                <button onclick="removePreference(${idx})" class="text-[11px] font-medium text-red-600 hover:underline">Remove</button>
+                <button onclick="removePreference(${idx})" class="danger">Remove</button>
               </div>
             `).join('')}
           </div>
