@@ -29,6 +29,17 @@ class ContinuityTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result.outcome,expected)
             self.assertEqual(result.evidence,[])
 
+    async def test_explicit_purifier_installation_live_scope(self):
+        with patch("continuity.completion", return_value=('{"tool":"get_service_options","appliance":"purifier"}', {})) as provider:
+            result = await hub.advise(self.request(["installation"], category="purifier"), True)
+            self.assertEqual(result.outcome, "Possible service option")
+            self.assertEqual(result.evidence, [])
+            self.assertEqual(provider.call_args.kwargs["schema"]["properties"]["tool"]["enum"], ["get_service_options"])
+        with patch("continuity.completion", return_value=('{"tool":"clarify","appliance":"purifier"}', {})):
+            with self.assertRaises(HTTPException) as err:
+                await hub.advise(self.request(["installation"], category="purifier"), True)
+            self.assertEqual(err.exception.status_code, 502)
+
     async def test_recurrence_asks_for_component_then_checks(self):
         result=await hub.advise(self.request(["recurrence"]),False)
         self.assertEqual(result.outcome,"Clarification needed")
