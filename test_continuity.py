@@ -120,3 +120,16 @@ class ContinuityTests(unittest.IsolatedAsyncioTestCase):
             await hub.advise(self.request(["history"]),True)
         self.assertEqual(err.exception.status_code,429)
         provider.assert_not_called()
+
+    async def test_scope_followup_no_booking_or_provider_invention(self):
+        for category, signals in [("electrician", ["scope_question","fan_context","installation"]), ("other", ["scope_question","cleaning_task","fan_context"])]:
+            d = self.request(signals, category=category, visits=[])
+            offline = await hub.advise(d, False)
+            self.assertEqual(offline.tool, "abstain")
+            self.assertEqual(offline.outcome, "Scope needs confirmation")
+            self.assertIn("price", offline.message)
+            self.assertEqual(offline.evidence, [])
+            with patch("continuity.completion", return_value=(hub.json.dumps({"tool":"abstain","appliance":category}), {})) as call:
+                live = await hub.advise(d, True)
+                self.assertEqual((live.mode, live.message), ("groq",offline.message))
+                self.assertEqual(call.call_args.kwargs["schema"]["properties"]["tool"]["enum"], ["abstain"])

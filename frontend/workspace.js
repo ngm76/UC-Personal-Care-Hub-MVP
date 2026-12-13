@@ -246,7 +246,7 @@ function sendTurn(text){
     session=null;legacyTopic=null;careContext=null;resetHubConversation();$("#answer").hidden=true;$("#contextBar").hidden=true;sendHubTurn(text);return;
   }
   const interpreted=interpretHub(text,hubConversation),nextCategory=interpreted.category;
-  const intentBoundary=interpreted.signals.some(s=>["multiple_tasks","resolved","cleaning_task","unsupported_repair","unsupported_task"].includes(s));
+  const intentBoundary=interpreted.signals.some(s=>["multiple_tasks","resolved","cleaning_task","unsupported_repair","unsupported_task","scope_question"].includes(s));
   const topic=!intentBoundary&&nextCategory==="unknown"?legacyIntent(text):null;
   if(careContext&&(topic||intentBoundary||nextCategory==="other"||familyCategorySupported(nextCategory)&&nextCategory!==categoryOf(careContext.profile||""))){
     careContext=null;session=null;legacyTopic=null;resetHubConversation();$("#contextBar").hidden=true;

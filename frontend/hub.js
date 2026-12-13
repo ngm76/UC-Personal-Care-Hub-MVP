@@ -151,6 +151,34 @@ function renderHubOverview(){
   });
 }
 function interpretHub(text,prior){
+  const base=interpretHubBase(text,prior);
+  if(!prior||base.signals.includes("hazard")||base.signals.includes("multiple_tasks"))return base;
+  const s=text.trim(), found=categoryOf(s);
+  const previousObject=prior.signals?.find(v=>/_context$/.test(v));
+  const inferred=({fan_context:"electrician",tap_context:"plumber",ac_context:"ac",washer_context:"washer",purifier_context:"purifier"})[previousObject]||prior.category;
+  const explicitTopic=found!=="unknown"||/\b(?:curtains?|chimneys?|sofas?|couches?|benches?|laptops?|phones?|dishwashers?)\b/i.test(s);
+  if(explicitTopic&&found!==prior.category&&found!==inferred)return base;
+  const scopeQuestion=/\b(?:how much|price|cost|charge|quote|availability|available|included|include|what does (?:it|that) cover|can i book|is it suitable|exact scope|alternatives?)\b/i.test(s)&&!/warranty|coverage|covered|again|recurr|smoke|sparks?|burning smell|electric shock/i.test(s);
+  if(scopeQuestion&&prior.category!=="unknown"&&!base.signals.includes("cleaning_task")&&!base.signals.includes("unsupported_repair")&&!base.signals.includes("resolved")){
+    return {category:prior.category,signals:["scope_question",...(prior.signals||[]).filter(v=>/_context$/.test(v)||["installation","cleaning_task","unsupported_task","unsupported_repair"].includes(v))].slice(0,12),component:"unknown"};
+  }
+  if(explicitTopic)return base;
+  const objectSignal=previousObject||({ac:"ac_context",washer:"washer_context",purifier:"purifier_context"})[inferred];
+  if(objectSignal&&/\b(?:clean|cleaning|wash|dust|wipe|scrub)\b/i.test(s)&&(/(?:\bit\b|\bthat\b|\binstead\b|\bjust\b|\bonly\b)/i.test(s)||/^cleaning[.!?]?$/i.test(s))&&!/\b(?:not|don.t|doesn.t|no need)\b.*\b(?:clean|cleaning|wash|dust|wipe|scrub)\b/i.test(s))return {category:"other",signals:["cleaning_task",objectSignal],component:"unknown"};
+  if(/^(?:no longer needed|not needed anymore|no service needed|it is fine now|it works now|it is resolved|it is working fine|it stopped making noise)[.!?]?$/i.test(s))return {category:familyCategorySupported(inferred)?inferred:"unknown",signals:["resolved"],component:"unknown"};
+  // Keep history and warranty questions on the active service; consent is still
+  // checked independently by sendHubTurn before any visit is attached.
+  if(familyCategorySupported(inferred)&&base.category==="unknown"&&/\b(?:warranty|coverage|covered|history|last.*visit|last.*service|care guidance|maintenance|recorded parts)\b/i.test(s)){
+    return {...base,category:inferred,component:base.component!=="unknown"?base.component:(prior.component||"unknown")};
+  }
+  const referredFault=/\b(?:it|that|this)\b.*\b(?:noise|noisy|rattl\w*|squeak\w*|leak\w*|drip\w*|not working|broken|repair|fix|install\w*)\b/i.test(s)||/\b(?:noise|leak|fault|issue)\b.*\b(?:came back|returned|again)\b/i.test(s);
+  if(referredFault&&familyCategorySupported(inferred)&&!/no longer|stopped|not needed|working fine|warranty|coverage/i.test(s)){
+    const alias=({fan_context:"fan",tap_context:"tap",ac_context:"AC",washer_context:"washing machine",purifier_context:"water purifier"})[previousObject]||({electrician:"electrician",plumber:"plumber",ac:"AC",washer:"washing machine",purifier:"water purifier"})[inferred];
+    if(alias)return interpretHubBase(alias+" "+s.replace(/\b(?:it|that|this)\b/i,""),prior);
+  }
+  return base;
+}
+function interpretHubBase(text,prior){
   const found=categoryOf(text);
   // Resolve requested work separately from the mentioned object. No raw text leaves this parser.
   const actionText=text.toLowerCase();
@@ -167,7 +195,7 @@ function interpretHub(text,prior){
   const objectSignal=fan?"fan_context":tap?"tap_context":/\bchimneys?\b/i.test(text)?"chimney_context":/\b(?:sofas?|couches?|upholstery)\b/i.test(text)?"sofa_context":found==="ac"?"ac_context":found==="washer"?"washer_context":found==="purifier"?"purifier_context":null;
   const priorObject=prior?.signals?.find(v=>["fan_context","tap_context","chimney_context","sofa_context","ac_context","washer_context","purifier_context"].includes(v));
   const explicitNew=found!=="unknown"||unsupportedObject||(specificClean&&cleanTask);
-  const contextualPrior=prior?.waiting||prior?.profile||prior?.signals?.includes("history");
+  const contextualPrior=prior&&prior.category!=="unknown";
   // An unrelated new message must not silently inherit the previous service.
   const followup=contextualPrior && (/warranty|coverage|covered|history|last.*visit|last.*service|care guidance|maintenance|preferences|recorded parts/i.test(text)||prior?.waiting&&/^(?:only during.*|during.*|when.*|bearing|filter|pump|motor|i don.t know which part|not sure which part|installation|performance issue|it has stopped|it returned after repair|working fine|no noise|ceiling mounting|other work|bathroom only|other area|beard only|kitchen|bathroom|cleaning only|dusting only|just cleaning|only routine cleaning|just needs cleaning|it needs cleaning|just clean it|drum smells|drain smells|persistent smell|it still smells|smell is gone|it smells bad|making noise|install it|leaking|dripping|blocked drain|low flow)[.!?]?$/i.test(text.trim()));
   const category=found==="unknown"&&!explicitNew&&followup?prior?.category||"unknown":found;
@@ -231,6 +259,7 @@ function interpretHub(text,prior){
 }
 async function sendHubTurn(text){
   if(busy)return;
+  keepComposerVisible();
   const request=interpretHub(text,hubConversation),profiles=Object.values(state.appliances).filter(p=>(p.category||categoryOf(p.name))===request.category);
   const historyIntent=request.signals.some(s=>["history","coverage","recurrence","maintenance"].includes(s));
   const omitHistory=hubConversation?.skipHistory && hubConversation.category===request.category;
@@ -280,7 +309,7 @@ async function sendHubTurn(text){
       preview.onclick=()=>openFamilyOption(request.category,request.signals.includes("installation"));card.append(preview);
     }
     card.append(brief);
-    $id("thread").append(card);choices(a.choices);message.value="";statusLine.textContent="";card.scrollIntoView({block:"nearest"});
+    $id("thread").append(card);choices(a.choices);message.value="";statusLine.textContent="";revealReply(card);
   }catch(err){if(generation===hubVersion){pending={path:"hub",question:text};statusLine.textContent=err.message+" You can also browse services from Home.";$id("retry").hidden=false;}}
-  finally{busy=false;$id("send").disabled=false;}
+  finally{busy=false;$id("send").disabled=false;keepComposerVisible();}
 }
