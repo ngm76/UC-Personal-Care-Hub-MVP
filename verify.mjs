@@ -5,6 +5,7 @@ import {verifyDiscovery} from "./verify-discovery.mjs";
 import {verifyPassport} from "./verify-passport.mjs";
 import {verifyVisualJourney} from "./verify-visual.mjs";
 import {verifyCareConnections} from "./verify-care-connections.mjs";
+import {verifyConversation} from "./verify-conversation.mjs";
 // Run with the project virtual environment active. Edge is used only for UI verification.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -94,7 +95,10 @@ try {
     }
   }
   await waitFor("document.readyState==='complete' && document.querySelectorAll('.service').length===3");
-  if(process.env.HUB_VERIFY_CARE_CONNECTIONS==="1"){
+  if(process.env.HUB_VERIFY_CONVERSATION==="1"){
+    await verifyConversation({evaluate,waitFor,capture,cdp,origin,live:liveCheck});
+    await cdp("Browser.close",{}).catch(()=>{});socket.close();
+  }else if(process.env.HUB_VERIFY_CARE_CONNECTIONS==="1"){
     if(liveCheck)throw Error("Care connection verification is offline only");
     await verifyCareConnections({evaluate,waitFor,capture,cdp,origin});
     await cdp("Browser.close",{}).catch(()=>{});socket.close();
@@ -131,6 +135,7 @@ try {
   assert.equal(await evaluate("document.querySelector('#message').value"),choice);
   await evaluate("window.fetch=window.realFetch;document.querySelector('#retry').click()");
   await waitFor("!document.querySelector('#answer').hidden");
+  assert.equal(await evaluate("!document.querySelector('#form').hidden"),true);
   assert.ok((await evaluate("document.querySelector('#fit').textContent")).includes("scope unknown"));
   assert.ok((await evaluate("document.querySelector('#summary').value")).includes(choice));
   await capture("ask-ai","desktop");

@@ -34,6 +34,13 @@ class AdvisorMock(MockProvider):
         changed = continuing and not asks_scope and bool(detail.strip())
         supplied_detail = previous if asks_scope else (("Earlier: " + previous[:155] + "; latest: " + detail[:210]) if changed and previous and previous != "Unspecified" else ("Unspecified" if detail.casefold() == "skip" else detail))
         entry = select_entry(request, supplied_detail)
+        # Cleaning instead of fitting is not a match for an installation listing.
+        cleaning_alternative = continuing and bool(re.search(r"\b(?:clean|wash|dust|scrub)(?:ing|ed)?\b", detail, re.I)) and bool(re.search(r"\b(?:instead|rather|only|just)\b", detail, re.I)) and not bool(re.search(r"\b(?:not|don't|do not)\b.*\bclean", detail, re.I))
+        if cleaning_alternative:
+            entry = None
+            supplied_detail = ("Earlier: " + previous[:155] + "; latest request: " + detail[:210]) if previous else detail
+        elif continuing and "latest request:" in previous and re.search(r"\b(?:clean|wash|dust|scrub)", previous.rsplit("latest request:",1)[-1], re.I) and asks_scope:
+            entry = None
         no_need = mentions(request + " " + detail, ["nothing needs fixing", "no service needed", "no service is needed",
                   "no longer needed"])
         combined_text = (request + " " + supplied_detail).lower()
@@ -101,6 +108,8 @@ class AdvisorMock(MockProvider):
             fit = "Related example only; coverage of the full request needs confirmation."
         else:
             fit = "No clear catalogue match."
+        if cleaning_alternative:
+            next_step = "No verified cleaning option for that specific item is established here. Ask a provider who covers that work; do not book installation for cleaning."
         if no_need:
             fit = "No current service need established."
             next_step = "You can leave this here unless a concrete need arises."
@@ -126,7 +135,9 @@ class AdvisorMock(MockProvider):
             reason = "The available descriptions do not support recommending a specific service for this request."
         uncertainty = UNKNOWN
         if continuing and entry and entry["id"] == "curtain-install":
-            reason = "The original installation requirement and your recorded details are retained. The related listing does not verify the requested mounting or hardware scope."
+            reason = ("Your recorded details: " + supplied_detail[:225] + ". The related listing does not verify the requested mounting or hardware scope.")
+        if cleaning_alternative:
+            reason = "You are asking about cleaning rather than installation. The existing installation listing is not a match."
         if washer_noise:
             reason = f"You described unusual washer noise. Timing reported: {supplied_detail[:125]}. An inspection can help identify its cause."
             uncertainty = "The cause, need for repair and cost are unknown. Service availability and warranty coverage are unverified."

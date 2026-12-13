@@ -310,6 +310,6 @@ async function sendHubTurn(text){
     }
     card.append(brief);
     $id("thread").append(card);choices(a.choices);message.value="";statusLine.textContent="";revealReply(card);
-  }catch(err){if(generation===hubVersion){pending={path:"hub",question:text};statusLine.textContent=err.message+" You can also browse services from Home.";$id("retry").hidden=false;}}
+  }catch(err){if(generation===hubVersion){pending={path:"hub",question:text};statusLine.textContent=err.message+" You can also browse services from Home.";$id("retry").hidden=false;revealReply($id("retry"));}}
   finally{busy=false;$id("send").disabled=false;keepComposerVisible();}
 }

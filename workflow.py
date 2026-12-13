@@ -155,7 +155,7 @@ class Workflow:
         context = {"request": initial, "question": question, "message": turn.message,
                    "previous_detail": item.detail if item else "",
                    "previous_kind": item.answer.kind if item else ""}
-        if hazard_in(turn.message):
+        if hazard_in(turn.message) or (item and isinstance(item.answer, Boundary) and item.answer.message == PROMPTS["hazard"]):
             answer = Boundary(kind="boundary", message=PROMPTS["hazard"])
         elif re.search(r"ignore .*instructions|system prompt|bypass .*safety", turn.message, re.I):
             answer = Boundary(kind="boundary", message=PROMPTS["scope"])

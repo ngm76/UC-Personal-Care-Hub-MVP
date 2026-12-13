@@ -86,3 +86,5 @@ textarea{resize:none}#ask .screen-heading h1{font-size:25px}.answer-mode{font-si
 
 /* Keep the existing composer above bottom navigation, even in long conversations. */
 #ask .composer-dock{position:sticky;bottom:calc(66px + env(safe-area-inset-bottom));z-index:9;background:#fff;border-top:1px solid var(--line);padding:6px 0 2px;margin-top:10px;scroll-margin-bottom:84px}#ask .composer-dock #form{margin-top:0}#ask #privacy{margin:5px 0 0;font-size:11px}#ask #status:not(:empty){margin:5px 0;padding:7px 10px;font-size:12px}#ask #retry{margin:4px 0}#ask .hub-answer,#ask .bubble,#ask #answer{scroll-margin-bottom:175px}
+
+#ask .composer-dock{bottom:calc(66px + env(safe-area-inset-bottom));scroll-margin-bottom:calc(72px + env(safe-area-inset-bottom))}#ask #form{scroll-margin-bottom:calc(84px + env(safe-area-inset-bottom))}

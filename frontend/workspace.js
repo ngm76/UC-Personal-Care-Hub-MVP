@@ -183,7 +183,7 @@ async function transmit(path,payload) {
     revealReply(latest);
   } catch(error){
     pending={path,payload};statusLine.textContent=error.name==="AbortError"?"The reply timed out. Try again.":error.message;
-    $("#retry").hidden=false;
+    $("#retry").hidden=false;revealReply($("#retry"));
   } finally {clearTimeout(timer);busy=false;controls.forEach(el=>el.disabled=false);keepComposerVisible();}
 }
 function startCareChat(mode){
@@ -247,7 +247,9 @@ function sendTurn(text){
   }
   const interpreted=interpretHub(text,hubConversation),nextCategory=interpreted.category;
   const intentBoundary=interpreted.signals.some(s=>["multiple_tasks","resolved","cleaning_task","unsupported_repair","unsupported_task","scope_question"].includes(s));
-  const topic=!intentBoundary&&nextCategory==="unknown"?legacyIntent(text):null;
+  let topic=!intentBoundary&&nextCategory==="unknown"?legacyIntent(text):null;
+  // A cleaning alternative within a curtain enquiry stays with the original item.
+  if(session&&legacyTopic==="curtain"&&topic==="floor"&&!/\b(?:floor|room|home|house|flat|apartment|kitchen|bathroom)\b/i.test(text))topic=null;
   if(careContext&&(topic||intentBoundary||nextCategory==="other"||familyCategorySupported(nextCategory)&&nextCategory!==categoryOf(careContext.profile||""))){
     careContext=null;session=null;legacyTopic=null;resetHubConversation();$("#contextBar").hidden=true;
   }
@@ -256,7 +258,7 @@ function sendTurn(text){
     session=null;legacyTopic=null;$("#answer").hidden=true;
   }
   if(session||topic){
-    if(!session){legacyTopic=topic;resetHubConversation();$("#contextBar").hidden=true;}
+    if(!session){legacyTopic=topic;resetHubConversation();$("#contextBar").hidden=true;$("#answer").hidden=true;}
     transmit("turn",{message:text,session});return;
   }
   $("#answer").hidden=true;sendHubTurn(text);
