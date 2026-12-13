@@ -27,10 +27,16 @@ class AdvisorMock(MockProvider):
     def generate(self, context):
         request = context["request"]
         detail = context["message"] if context["question"] else ""
-        entry = select_entry(request, detail)
+        previous = context.get("previous_detail", "")
+        continuing = context.get("previous_kind") == "recommendation"
+        # Follow-up questions are not newly supplied facts.
+        asks_scope = continuing and bool(re.search(r"^(?:what|which|where|when|why|how|can|could|should|would|will|is|are|do|does|did)\b|\?$", detail.strip(), re.I))
+        changed = continuing and not asks_scope and bool(detail.strip())
+        supplied_detail = previous if asks_scope else (("Earlier: " + previous[:155] + "; latest: " + detail[:210]) if changed and previous and previous != "Unspecified" else ("Unspecified" if detail.casefold() == "skip" else detail))
+        entry = select_entry(request, supplied_detail)
         no_need = mentions(request + " " + detail, ["nothing needs fixing", "no service needed", "no service is needed",
                   "no longer needed"])
-        combined_text = (request + " " + detail).lower()
+        combined_text = (request + " " + supplied_detail).lower()
         if "working normally" in combined_text and not re.search(r"(?:not|isn.t|stopped|no longer)\s+(?:working|operating) normally", combined_text):
             no_need = True
         if no_need:
@@ -59,15 +65,26 @@ class AdvisorMock(MockProvider):
                     options = ["Only during the spin cycle", "Throughout the wash", "Not sure"]
                 if entry["id"] == "curtain-install" and mentions(request, ["ceiling", "wall"]):
                     placement = "ceiling" if mentions(request, ["ceiling"]) else "wall"
-                    question = f"What is the {placement} made of, and do you already have the mounting hardware?"
-                    options = [f"Concrete {placement}; I have the brackets", f"Plaster {placement}; no hardware yet", "Not sure"]
+                    material_known = mentions(request, ["concrete", "plaster", "wood", "gypsum", "brick"])
+                    hardware_known = bool(re.search(r"\b(?:no hardware|no brackets|no fixings|have (?:the |my )?(?:hardware|brackets|track|rod|fixings)|hardware supplied)\b", request, re.I))
+                    if material_known and hardware_known:
+                        question = "You have described the mounting surface and hardware. Would you like to check the exact installation scope or an alternative?"
+                        options = ["Check installation scope", "Explore alternatives"]
+                    elif material_known:
+                        question = "Do you already have the mounting hardware, or would the installer need to supply it?"
+                        options = ["I have the hardware", "No hardware yet", "Not sure"]
+                    elif hardware_known:
+                        question = f"What is the {placement} made of?"
+                        options = [f"Concrete {placement}", f"Plaster {placement}", "Not sure"]
+                    else:
+                        question = f"What is the {placement} made of, and do you already have the mounting hardware?"
+                        options = [f"Concrete {placement}; I have the brackets", f"Plaster {placement}; no hardware yet", "Not sure"]
             elif no_need:
                 options = ["No service needed", "Skip"]
             return Question(kind="follow_up", question=question, choices=options).model_dump_json()
-        if not washer_noise and detail.casefold().strip(".?! ") in {"unsure", "unknown", "not sure", "i don't know", "i am not sure"}:
+        if not continuing and not washer_noise and detail.casefold().strip(".?! ") in {"unsure", "unknown", "not sure", "i don't know", "i am not sure"}:
             return Question(kind="insufficient", choices=["Skip"], question="What do you already know about the item or the result you want? You can say ‘skip’ to proceed with unknowns.").model_dump_json()
 
-        supplied_detail = "Unspecified" if detail.casefold() == "skip" else detail
         combined = request + " " + supplied_detail
         scope = entry["scope"] if entry else "No single entry in the supplied examples establishes the requested scope."
         source = entry["source"] if entry else "Local prototype catalogue"
@@ -89,6 +106,13 @@ class AdvisorMock(MockProvider):
             next_step = "You can leave this here unless a concrete need arises."
         if washer_noise:
             next_step = "If the sound persists, consider a qualified inspection. Share the machine type, when the sound occurs and any error code already displayed."
+        if continuing and entry and entry["id"] == "curtain-install" and not no_need:
+            if re.search(r"hardware|bracket|track|rod|fixing|anchor|mount|ceiling|wall|plaster|concrete", detail, re.I):
+                next_step = "Ask the installer to confirm the mounting surface, suitable fixings, track or rod, and whether hardware supply is included. Do not buy or fit hardware until suitability is confirmed."
+            elif re.search(r"price|cost|charge|pay|quote|available|availability|book", detail, re.I):
+                next_step = "Confirm the exact mounting scope, hardware supply, local availability and a written quote with the installer before booking."
+            elif re.search(r"alternative|instead|other option", detail, re.I):
+                next_step = "Ask whether a different mounting arrangement is suitable for your property. Confirm scope before selecting any related listing."
         brief = RequirementBrief(request=request, detail=supplied_detail, category=entry["topic"] if entry else "Unclassified",
                                  catalogue_id=entry["id"] if entry else None, source=source, scope=scope,
                                  fit=fit, next_step=next_step)
@@ -101,6 +125,8 @@ class AdvisorMock(MockProvider):
         else:
             reason = "The available descriptions do not support recommending a specific service for this request."
         uncertainty = UNKNOWN
+        if continuing and entry and entry["id"] == "curtain-install":
+            reason = "The original installation requirement and your recorded details are retained. The related listing does not verify the requested mounting or hardware scope."
         if washer_noise:
             reason = f"You described unusual washer noise. Timing reported: {supplied_detail[:125]}. An inspection can help identify its cause."
             uncertainty = "The cause, need for repair and cost are unknown. Service availability and warranty coverage are unverified."

@@ -25,7 +25,23 @@ function icon(name) {
 }
 document.querySelectorAll("[data-icon]").forEach(el => el.prepend(icon(el.dataset.icon)));
 let careContext=null;
-let session=null, busy=false, pending=null;
+let session=null, busy=false, pending=null, legacyTopic=null;
+function keepComposerVisible(){ $("#form").hidden=false; }
+function revealReply(latest){
+  keepComposerVisible();
+  if($("#ask").hidden)return;
+  latest?.scrollIntoView({block:"nearest"});
+  const form=$("#form"),nav=document.querySelector(".bar nav");
+  const edge=nav&&getComputedStyle(nav).position==="fixed"?nav.getBoundingClientRect().top:window.innerHeight;
+  const box=form.getBoundingClientRect();
+  if(box.bottom>edge||box.top<0)form.scrollIntoView({block:"end"});
+}
+function legacyIntent(text){
+  if(/\bcurtains?\b/i.test(text))return "curtain";
+  if(/\b(?:garden |outdoor )?bench\b/i.test(text))return "bench";
+  if(/\b(?:cleaning|clean (?:my|the) floor|routine cleaning)\b/i.test(text))return "floor";
+  return null;
+}
 const message=$("#message"), statusLine=$("#status");
 function route() {
   const [section, detail, profileId]=location.hash.slice(1).split("/");
@@ -64,7 +80,7 @@ function choices(options) {
 function reset() {
   $("#ask").classList.remove("context-chat");$("#contextBar").hidden=true;
   $("#ask h1").textContent="Care assistant";message.placeholder="Describe your request…";
-  resetHubConversation();careContext=null; session=null; pending=null; statusLine.textContent="";
+  resetHubConversation();careContext=null; session=null; legacyTopic=null; pending=null; statusLine.textContent="";
   $("#answer").hidden=true; $("#feedback").hidden=false; $("#retry").hidden=true;
   $("#brief").close(); $("#copyStatus").textContent=""; $("#form").hidden=false; $("#summary").value=""; message.value="";
   $("#thread").replaceChildren(); choices([]);
@@ -142,7 +158,7 @@ async function transmit(path,payload) {
   try {
     const r=await fetch(window.API_ORIGIN+"/api/"+path,{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify(payload),signal:controller.signal});
-    if(r.status===410){$("#form").hidden=true;$("#feedback").hidden=true;choices([]);statusLine.textContent="This conversation expired. Choose Start over.";return;}
+    if(r.status===410){session=null;legacyTopic=null;$("#feedback").hidden=true;$("#answer").hidden=true;choices([]);keepComposerVisible();statusLine.textContent="The earlier session expired. Your conversation is still visible; enter a new service request to continue.";return;}
     if(!r.ok)throw Error(r.status===429?"Please wait a minute before retrying.":"Couldn’t reach the advisor. Try again.");
     const data=await r.json();
     if(path==="feedback"){
@@ -155,17 +171,20 @@ async function transmit(path,payload) {
     bubble("You",payload.message);
     let latest;
     if(a.kind==="follow_up" || a.kind==="insufficient"){
-      latest=bubble("Service Advisor",a.question);choices(a.choices||[]);message.placeholder="Add a detail…";
+      $("#answer").hidden=true;
+      latest=bubble("Care assistant · Offline guidance",a.question);choices(a.choices||[]);message.placeholder="Add a detail…";
     } else if(a.kind==="boundary"){
-      latest=bubble("Service Advisor",a.message);$("#form").hidden=true;
+      $("#answer").hidden=true;
+      latest=bubble("Care assistant · Offline guidance",a.message);message.placeholder="Ask another question…";
     } else {
-      resultCard(a);latest=$("#answer");$("#form").hidden=true;
+      bubble("Care assistant · Offline guidance",a.brief.fit+" "+a.brief.next_step);
+      resultCard(a);$("#feedback").hidden=false;latest=$("#answer");message.placeholder="Ask a follow-up question…";
     }
-    if(location.hash==="#ask")latest.scrollIntoView({block:"nearest"});
+    revealReply(latest);
   } catch(error){
     pending={path,payload};statusLine.textContent=error.name==="AbortError"?"The reply timed out. Try again.":error.message;
     $("#retry").hidden=false;
-  } finally {clearTimeout(timer);busy=false;controls.forEach(el=>el.disabled=false);}
+  } finally {clearTimeout(timer);busy=false;controls.forEach(el=>el.disabled=false);keepComposerVisible();}
 }
 function startCareChat(mode){
   if(busy){showToast("Wait for the current reply first.");return;}
@@ -204,7 +223,7 @@ async function sendCare(question){
   try{
     const reply=await careRequest("assistant",{...context,question});
     if(careContext!==context)return;
-    const answer=node("article","");answer.className="care-guidance";
+    const answer=node("article","");answer.className="care-guidance";answer.append(node("small","Offline guidance"));
     const concern=node("blockquote","");concern.append(node("small","Customer"),node("p",question));answer.append(concern);
     for(const [label,text] of [["Relevant context",reply.relevantContext],["Suggested next step",reply.suggestedNextStep],["What is uncertain",reply.safeguardNote]]){
       const section=node("section","");section.append(node("small",label),node("p",text));answer.append(section);
@@ -216,12 +235,32 @@ async function sendCare(question){
       $("#brief").showModal();
     };
     answer.append(review);message.value="";statusLine.textContent="";
-    answer.scrollIntoView({block:"nearest"});
+    revealReply(answer);
   }catch(error){
     if(careContext===context){pending={path:"care",question};statusLine.textContent=error.message;$("#retry").hidden=false;}
-  }finally{busy=false;}
+  }finally{busy=false;keepComposerVisible();}
 }
-function sendTurn(text){if(!text.trim()||busy)return;message.value=text;if(interpretHub(text.trim(),null).signals.includes("hazard")){session=null;careContext=null;sendHubTurn(text.trim());return;}const interpreted=interpretHub(text.trim(),hubConversation);const nextCategory=interpreted.category;const intentBoundary=interpreted.signals.some(s=>["multiple_tasks","resolved","cleaning_task","unsupported_repair","unsupported_task"].includes(s));if(careContext && (intentBoundary||nextCategory==="other"||familyCategorySupported(nextCategory) && nextCategory!==categoryOf(careContext.profile||""))){careContext=null;session=null;hubConversation=null;$("#contextBar").hidden=true;}if(careContext){sendCare(text.trim());return;}if(session && (intentBoundary||familyCategorySupported(nextCategory)||nextCategory==="other")){session=null;$("#answer").hidden=true;$("#form").hidden=false;}if(session || (!hubConversation && !intentBoundary && nextCategory==="unknown" && /curtain|garden bench|cleaning|clean my floor/i.test(text))){transmit("turn",{message:text.trim(),session});return;}sendHubTurn(text.trim());}
+function sendTurn(text){
+  text=text.trim();if(!text||busy)return;message.value=text;keepComposerVisible();
+  if(interpretHub(text,null).signals.includes("hazard")){
+    session=null;legacyTopic=null;careContext=null;resetHubConversation();$("#answer").hidden=true;$("#contextBar").hidden=true;sendHubTurn(text);return;
+  }
+  const interpreted=interpretHub(text,hubConversation),nextCategory=interpreted.category;
+  const intentBoundary=interpreted.signals.some(s=>["multiple_tasks","resolved","cleaning_task","unsupported_repair","unsupported_task"].includes(s));
+  const topic=!intentBoundary&&nextCategory==="unknown"?legacyIntent(text):null;
+  if(careContext&&(topic||intentBoundary||nextCategory==="other"||familyCategorySupported(nextCategory)&&nextCategory!==categoryOf(careContext.profile||""))){
+    careContext=null;session=null;legacyTopic=null;resetHubConversation();$("#contextBar").hidden=true;
+  }
+  if(careContext){sendCare(text);return;}
+  if(session&&(intentBoundary||familyCategorySupported(nextCategory)||nextCategory==="other"||topic&&topic!==legacyTopic)){
+    session=null;legacyTopic=null;$("#answer").hidden=true;
+  }
+  if(session||topic){
+    if(!session){legacyTopic=topic;resetHubConversation();$("#contextBar").hidden=true;}
+    transmit("turn",{message:text,session});return;
+  }
+  $("#answer").hidden=true;sendHubTurn(text);
+}
 $("#form").onsubmit=e=>{e.preventDefault();sendTurn(message.value);};
 message.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("#form").requestSubmit();}};
 message.oninput=()=>{if(pending?.path==="turn"){pending=null;$("#retry").hidden=true;statusLine.textContent="";}};
