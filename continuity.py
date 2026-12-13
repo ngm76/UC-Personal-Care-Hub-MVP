@@ -18,7 +18,7 @@ from workflow import Strict
 Category = Literal["washer", "purifier", "ac", "cleaning", "pest", "women_grooming", "women_spa", "men_grooming", "men_massage", "electrician", "plumber", "carpenter", "painting", "waterproofing", "wall_panels", "unknown", "other"]
 FAMILY_OPTIONS = {entry["id"]: entry for entry in json.loads((Path(__file__).parent / "frontend" / "family-catalogue.json").read_text(encoding="utf-8"))}
 Signal = Literal["noise", "low_flow", "leak", "failure", "installation", "recurrence", "coverage",
-                 "resolved", "maintenance", "history", "hazard", "unclear", "spin", "preferences", "unknown_part", "service_request", "scope_unknown", "cleaning_task", "unsupported_repair", "unsupported_task", "multiple_tasks", "fan_context", "tap_context", "odor", "odor_location"]
+                 "resolved", "maintenance", "history", "hazard", "unclear", "spin", "preferences", "unknown_part", "service_request", "scope_unknown", "cleaning_task", "unsupported_repair", "unsupported_task", "multiple_tasks", "fan_context", "tap_context", "odor", "odor_location", "chimney_context", "sofa_context", "ac_context", "washer_context", "purifier_context"]
 Part = Literal["bearing", "filter", "pump", "motor", "unknown"]
 Action = Literal["check_warranty_conditions", "get_service_options", "get_service_history",
                  "get_maintenance_guidance", "get_customer_preferences", "clarify", "monitor", "abstain"]
@@ -82,11 +82,13 @@ class Answer(Strict):
 
 def allowed_tools(d, records):
     sig = set(d.signals)
-    if "resolved" in sig:
-        return ["monitor"]
+    if "multiple_tasks" in sig:
+        return ["clarify"]
     if d.category == "other" or sig & {"cleaning_task", "unsupported_repair", "unsupported_task"}:
         return ["abstain"]
-    if d.category == "unknown" or "multiple_tasks" in sig:
+    if "resolved" in sig:
+        return ["monitor"]
+    if d.category == "unknown":
         return ["clarify"]
     if "coverage" in sig or "recurrence" in sig:
         return ["check_warranty_conditions"]
@@ -135,7 +137,12 @@ def decide(d, plan, records, as_of):
     if tool == "get_service_options":
         if d.category not in ("washer", "purifier"):
             option = FAMILY_OPTIONS[d.category]
-            return "Possible service option", f"{option['title']} · Delhi NCR reference. {option['scope']} Confirm local availability. Demonstration only.", [], []
+            scope = option["scope"]
+            if d.category == "electrician" and "fan_context" in d.signals:
+                scope = ("Ask an electrician to confirm whether the fan installation is in scope." if "installation" in d.signals else "Ask an electrician to assess the fan's reported issue.") + " This is a consultation, not a verified fan installation or repair booking."
+            if d.category == "plumber" and "tap_context" in d.signals:
+                scope = "Ask a plumber to assess the reported tap issue. Repair is not guaranteed."
+            return "Possible service option", f"{option['title']} · Delhi NCR reference. {scope} Confirm local availability. Demonstration only.", [], []
         option = CATALOGUE[(d.category, "installation" in d.signals)]
         preference = "" if d.preference=="unspecified" else f" Your saved preference is {d.preference}; confirm it with the provider."
         return "Possible service option", f"{option} · demonstration catalogue. This option fits the appliance and requested work. Confirm scope and local availability; an assessment does not establish a replacement is needed."+preference, [], []
@@ -148,10 +155,12 @@ def decide(d, plan, records, as_of):
     if tool == "monitor":
         return "No immediate service", "If it is working normally and the issue has stopped, monitor it. There is no reason here to arrange another visit.", [], []
     if tool == "abstain":
+        subjects = {"fan_context":"fan", "tap_context":"tap", "chimney_context":"kitchen chimney", "sofa_context":"sofa or upholstery", "ac_context":"AC", "washer_context":"washing machine", "purifier_context":"water purifier"}
+        subject = next((label for signal, label in subjects.items() if signal in d.signals), "specific item")
         if "cleaning_task" in d.signals:
-            return "Outside this catalogue", "You're asking for cleaning of a specific item or fixture. I don't have a verified standalone option for that work in this catalogue. Confirm the exact cleaning scope with the provider; there's no need to book a repair or a whole-home clean just for this.", [], []
+            return "Outside this catalogue", f"You're looking to clean the {subject}. I don't have a verified standalone cleaning option for that work here. Confirm the exact scope with the provider; you don't need to book a repair or whole-home clean just for this.", [], []
         if "unsupported_repair" in d.signals:
-            return "Outside this catalogue", "I understand you need that item repaired. I don't have a verified repair option for it here. Check with a provider that handles this specific work before booking anything.", [], []
+            return "Outside this catalogue", f"I understand you need the {subject} repaired. I don't have a verified repair option for it here. Check with a provider that handles this specific work before booking anything.", [], []
         return "Outside this catalogue", "I don't have a verified service match for that specific request in this catalogue. Confirm the work with an appropriate provider before booking.", [], []
     if "multiple_tasks" in d.signals:
         return "Clarification needed", "There may be more than one task in your request. Which specific item and work should we look at first?", [], []
@@ -170,7 +179,7 @@ def decide(d, plan, records, as_of):
     if d.category == "men_grooming" and "scope_unknown" in d.signals:
         return "Clarification needed", "Do you need a haircut or beard-only grooming? Only the haircut option is established here.", [], ["Haircut for men", "Beard only"]
     if d.category == "cleaning" and "scope_unknown" in d.signals:
-        return "Clarification needed", "Do you need a whole-home deep clean or bathroom-only work? The current reference option is for a whole home; do not book it for an isolated bathroom without confirming scope.", [], ["Home deep cleaning", "Bathroom only"]
+        return "Clarification needed", "Is this limited to the bathroom, or are you asking about a whole-home clean? I don't have a verified bathroom-only option. No need to book a whole-home service for a single room.", [], ["Home deep cleaning", "Bathroom only"]
     if d.category == "carpenter" and "scope_unknown" in d.signals:
         return "Clarification needed", "Is this a wall-mounted shelf, or ceiling mounting or other work? Only the wall shelf example is in the reference catalogue.", [], ["Wall shelf installation", "Ceiling mounting", "Other work"]
     if d.category == "ac":

@@ -155,13 +155,16 @@ function interpretHub(text,prior){
   // Resolve requested work separately from the mentioned object. No raw text leaves this parser.
   const actionText=text.toLowerCase();
   const requestedText=actionText.replace(/\b(?:after|since|following|despite)\s+(?:the\s+)?(?:cleaning|being cleaned|washing|a clean)\b/g,"").replace(/\bwashing machines?\b/g,"washer");
-  const cleanTask=/\b(?:clean(?:s|ing)?|wash(?:es|ing)?|wipe|dust(?:ing)?|descal(?:e|ing)|scrub|saniti[sz]e|remove (?:the )?(?:stains?|dust|grease))\b/i.test(requestedText)||/\b(?:want|need|needs|like)\b.*\b(?:cleaned|washed|dusted)\b/i.test(requestedText);
-  const specificClean=/\b(?:fans?|chimneys?|taps?|faucets?|sinks?|sofas?|couches?|upholstery|curtains?|carpets?|mattress(?:es)?|ovens?|fridges?|refrigerators?|washers?|washing machines?|purifiers?|filters?|ac|air conditioners?)\b/i.test(actionText);
+  const cleanTaskRequested=/\b(?:clean(?:s|ing)?|wash(?:es|ing)?|wipe|dust(?:ing)?|descal(?:e|ing)|scrub|saniti[sz]e|remove (?:the )?(?:stains?|dust|grease))\b/i.test(requestedText)||/\b(?:want|need|needs|like)\b.*\b(?:cleaned|washed|dusted)\b/i.test(requestedText);
+  const cleanTask=cleanTaskRequested&&!/\b(?:no need (?:for|to)|don.t need|doesn.t need|do not need|not asking for|not for)\b.*\b(?:clean|cleaning|wash|washing|dusting)\b/i.test(requestedText);
+  const specificClean=/\b(?:fans?|chimneys?|taps?|faucets?|sinks?|sofas?|couches?|upholstery|curtains?|carpets?|mattress(?:es)?|ovens?|fridges?|refrigerators?|washers?|washing machines?|purifiers?|filters?|ac|air conditioners?|kitchens?|balcon(?:y|ies)|bedrooms?)\b/i.test(actionText);
   const wholeHome=/\b(?:whole|entire|full)[ -]?(?:home|house|flat|apartment)\b|\b(?:home|house|apartment|flat) (?:deep )?clean(?:ing)?\b|\bdeep clean\b.*\b(?:home|house|flat|apartment)\b|\bclean (?:my|the) (?:home|house|flat|apartment)\b/i.test(actionText);
   const repairTask=/\b(?:fix(?:ed|ing)?|repair(?:ed|ing|s)?|mend(?:ed|ing)?|restore(?:d)?|broken|faulty)\b/i.test(actionText);
   const unsupportedObject=/\b(?:sofas?|couches?|upholstery|chimneys?|dishwashers?|ovens?|fridges?|refrigerators?|dryers?|microwaves?|televisions?|tv|laptops?|phones?)\b/i.test(actionText);
   const fan=/\bfans?\b/i.test(actionText),tap=/\b(?:taps?|faucets?)\b/i.test(actionText);
   const odor=/\b(?:smells?|odou?r|musty|stink(?:s|ing)?|mildew)\b/i.test(actionText);
+  const objectSignal=fan?"fan_context":tap?"tap_context":/\bchimneys?\b/i.test(text)?"chimney_context":/\b(?:sofas?|couches?|upholstery)\b/i.test(text)?"sofa_context":found==="ac"?"ac_context":found==="washer"?"washer_context":found==="purifier"?"purifier_context":null;
+  const priorObject=prior?.signals?.find(v=>["fan_context","tap_context","chimney_context","sofa_context","ac_context","washer_context","purifier_context"].includes(v));
   const explicitNew=found!=="unknown"||unsupportedObject||(specificClean&&cleanTask);
   const contextualPrior=prior?.waiting||prior?.profile||prior?.signals?.includes("history");
   // An unrelated new message must not silently inherit the previous service.
@@ -178,17 +181,17 @@ function interpretHub(text,prior){
   let signals=Object.keys(rules).filter(k=>rules[k].test(text));
   if(signals.includes("hazard"))return {category:"unknown",signals:["hazard"],component:"unknown"};
   const response=(category,signals)=>({category,signals,component:"unknown"});
-  // A resolved symptom is not demand. Safety above always wins.
-  const negatedResolved=/not working (normally|fine)|not resolved|still (noisy|leaking)|stopped working/i.test(text);
-  if(!negatedResolved&&(signals.includes("resolved")||/\b(?:smell|noise|leak|issue) (?:is gone|has gone|went away)\b|\bstopped making (?:noise|that sound)\b|\b(?:no (?:professional|service|repair) (?:is )?(?:needed|required)|do not need (?:a )?(?:service|repair))\b/i.test(text)))return response(familyCategorySupported(category)?category:familyCategorySupported(prior?.category)?prior.category:"unknown",["resolved"]);
   const independentFault=/\b(?:leak(?:s|ing)?|drip(?:s|ping)?|not cooling|not working|broken|sparks?|rattl(?:e|ing|es)|noisy|noise)\b/i.test(text);
-  // Multiple independent tasks need separation rather than an unrelated bundle.
-  if(cleanTask&&independentFault&&/\b(?:and|also|plus)\b/i.test(text))return response("unknown",["multiple_tasks"]);
-  if(cleanTask&&specificClean&&!wholeHome)return response("other",["cleaning_task"]);
-  if(cleanTask&&specificClean&&wholeHome)return response("unknown",["multiple_tasks"]);
-  if(prior?.waiting&&/^(?:cleaning only|dusting only|just cleaning|only routine cleaning|just needs cleaning|it needs cleaning|just clean it)[.!?]?$/i.test(text.trim()))return response("other",["cleaning_task"]);
-  if(unsupportedObject)return response("other",[repairTask?"unsupported_repair":"unsupported_task"]);
-  if(detected.length>1)return response("unknown",["multiple_tasks"]);
+  // Separate explicitly different tasks, including a resolved object and a new fault.
+  if(detected.length>1 || cleanTask&&independentFault&&/\b(?:and|also|plus)\b/i.test(text) || unsupportedObject&&detected.length&&/\b(?:and|also|plus)\b/i.test(text))return response("unknown",["multiple_tasks"]);
+  const specificOnly=cleanTask&&specificClean&&!wholeHome;
+  const cleaningReply=prior?.waiting&&/^(?:cleaning only|dusting only|just cleaning|only routine cleaning|just needs cleaning|it needs cleaning|just clean it)[.!?]?$/i.test(text.trim());
+  if(specificOnly||cleaningReply)return response("other",["cleaning_task",...(objectSignal||priorObject?[objectSignal||priorObject]:[])]);
+  if(cleanTask&&specificClean&&wholeHome&&!/\b(?:kitchen|bedroom|balcony)\b/i.test(text))return response("unknown",["multiple_tasks"]);
+  if(unsupportedObject)return response("other",[repairTask?"unsupported_repair":"unsupported_task",...(objectSignal?[objectSignal]:[])]);
+  // A resolved symptom is not demand, but an explicit cleaning request remains a cleaning request.
+  const negatedResolved=/not working (normally|fine)|not resolved|still (noisy|leaking)|stopped working/i.test(text);
+  if(!negatedResolved&&!cleanTask&&(signals.includes("resolved")||/\b(?:smell|noise|leak|issue) (?:is gone|has gone|went away)\b|\bstopped making (?:noise|that sound)\b|\b(?:no (?:professional|service|repair) (?:is )?(?:needed|required)|do not need (?:a )?(?:service|repair))\b/i.test(text)))return response(familyCategorySupported(category)?category:familyCategorySupported(prior?.category)?prior.category:"unknown",["resolved"]);
   if(category==="washer"&&(odor||prior?.waiting&&prior.signals.includes("odor")&&followup)&&!signals.some(s=>["coverage","recurrence","history","installation"].includes(s))){
     const persistent=/\b(?:persistent|keeps|still|continues|won.t go away)\b/i.test(text);
     if(persistent)return response("washer",["odor","service_request"]);
@@ -218,7 +221,7 @@ function interpretHub(text,prior){
   const part=text.match(/\b(bearing|pump|filter|motor)s?\b/i)?.[1]?.toLowerCase();
   const same=prior?.category===category||prior?.category==="unknown";
   // Carry old symptoms only for a response to the outstanding question, not a new explicit task.
-  if(same && prior?.waiting && (!explicitNew&&followup || prior.signals.includes("scope_unknown")&&signals.includes("service_request")&&category===prior.category))signals=[...new Set([...prior.signals.filter(s=>s!=="unclear" && !(s==="scope_unknown" && signals.includes("service_request") && !signals.includes("scope_unknown"))),...signals])];
+  if(same && prior?.waiting && !explicitNew&&followup)signals=[...new Set([...prior.signals.filter(s=>s!=="unclear" && !(s==="scope_unknown" && signals.includes("service_request") && !signals.includes("scope_unknown"))),...signals])];
   if(/don.t know which part|not sure which part/i.test(text))signals.push("unknown_part");
   return {category,signals:signals.length?[...new Set(signals)].slice(0,12):["unclear"],component:part||(same&&prior?.waiting&&!explicitNew&&followup?prior.component:"unknown")||"unknown"};
 }
@@ -246,7 +249,7 @@ async function sendHubTurn(text){
       body:JSON.stringify({...request,visits,preference:"unspecified"}),signal:AbortSignal.timeout(21000)});
     if(!resp.ok)throw Error(resp.status===429?"The assistant is at its usage limit. Please try later.":"The assistant could not complete that request. Try again.");
     const a=await resp.json();if(generation!==hubVersion)return;
-    hubConversation={...request,ids,profile:active?.id,skipHistory:omitHistory,waiting:a.choices.length>0};
+    hubConversation={...request,ids,profile:active?.id,skipHistory:omitHistory,waiting:a.outcome==="Clarification needed"};
     const context=$id("contextBar");context.hidden=!active;context.replaceChildren();if(active){context.append(node("span",careName(active)+" · "+records.length+" selected visit(s)"));const detach=node("button","Remove history");detach.onclick=()=>reset();context.append(detach);}
     bubble("You",text);const card=node("article","");card.className="hub-card hub-answer";
     const mode=node("small",a.mode==="groq"?"Live AI":a.mode==="safety"?"Safety guidance":"Offline guidance");mode.className="answer-mode";card.append(mode);

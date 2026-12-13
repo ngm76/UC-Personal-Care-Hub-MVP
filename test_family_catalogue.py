@@ -26,6 +26,8 @@ class FamilyCatalogueTests(unittest.IsolatedAsyncioTestCase):
     async def test_intent_scope_and_mock_live(self):
         cases=[
             ("other",["cleaning_task"],"abstain","specific item"),
+            ("other",["cleaning_task","fan_context"],"abstain","clean the fan"),
+            ("other",["unsupported_repair","sofa_context"],"abstain","sofa or upholstery repaired"),
             ("electrician",["cleaning_task","service_request"],"abstain","specific item"),
             ("other",["unsupported_repair"],"abstain","repaired"),
             ("electrician",["fan_context","unclear"],"clarify","just clean"),
