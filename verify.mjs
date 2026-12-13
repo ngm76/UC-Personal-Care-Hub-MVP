@@ -5,6 +5,7 @@ import {verifyDiscovery} from "./verify-discovery.mjs";
 import {verifyPassport} from "./verify-passport.mjs";
 import {verifyVisualJourney} from "./verify-visual.mjs";
 import {verifyCareConnections} from "./verify-care-connections.mjs";
+import {verifyReminders} from "./verify-reminders.mjs";
 import {verifyConversation} from "./verify-conversation.mjs";
 import {verifySemantic} from "./verify-semantic.mjs";
 import {verifyComposer} from "./verify-composer.mjs";
@@ -107,6 +108,10 @@ try {
     await cdp("Browser.close",{}).catch(()=>{});socket.close();
   }else if(process.env.HUB_VERIFY_CONVERSATION==="1"){
     await verifyConversation({evaluate,waitFor,capture,cdp,origin,live:liveCheck});
+    await cdp("Browser.close",{}).catch(()=>{});socket.close();
+  }else if(process.env.HUB_VERIFY_REMINDERS==="1"){
+    if(liveCheck)throw Error("Reminder checks are offline only");
+    await verifyReminders({evaluate,waitFor,capture,cdp,origin});
     await cdp("Browser.close",{}).catch(()=>{});socket.close();
   }else if(process.env.HUB_VERIFY_CARE_CONNECTIONS==="1"){
     if(liveCheck)throw Error("Care connection verification is offline only");
