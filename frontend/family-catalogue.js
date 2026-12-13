@@ -107,7 +107,7 @@ function careReminderControls(body,initial={},getProfile=()=>null){
   }
   interval.onchange=()=>{date.value=interval.value==="custom"?"":reminderDateAfterMonths(Number(interval.value));sync();};
   toggle.onchange=sync;fields.append(note,intervalLabel,dateLabel,destination);panel.append(title,fields);body.append(panel);sync();
-  return {sync,read(){
+  return {sync,draft:()=>({enabled:toggle.checked,interval:interval.value,date:date.value}),read(){
     if(!toggle.checked)return {enabled:false};
     if(!interval.value||!futureCareDate(date.value)){showToast("Choose a reminder interval or a valid date today or later.","error");return null;}
     return {enabled:true,interval:interval.value,date:date.value};
@@ -166,7 +166,7 @@ function familyPreview(option,installation,context={}){
       if(draft.enabled&&p){render();renderHubOverview();}
       familyBooking={id:crypto.randomUUID(),option,installation,stage:"confirmed",profileId:p?.id||"",preferences:prefs.filter(b=>b.checked&&applicablePreferences(option).includes(b.value)).map(b=>b.value),preferredPro:requested,planDate:futureCareDate(p?.planDate)?p.planDate:"",reminder:draft,reminderSaved:!!(draft.enabled&&p)};
       familyConfirmed();
-    }),familyButton("Back to service details",()=>{const draft=reminder.read();if(draft)openFamilyOption(option.id,installation,{profileId:select.value,preferences:prefs.filter(b=>b.checked).map(b=>b.value),preferredPro:proBox?.checked?state.appliances[select.value]?.preferredPro:"",reminder:draft});}));
+    }),familyButton("Back to service details",()=>{const draft=reminder.draft();openFamilyOption(option.id,installation,{profileId:select.value,preferences:prefs.filter(b=>b.checked).map(b=>b.value),preferredPro:proBox?.checked?state.appliances[select.value]?.preferredPro:"",reminder:draft});}));
   familyModal("Demonstration booking",body,"2 of 4 · Review booking");
 }
 function familyConfirmed(){

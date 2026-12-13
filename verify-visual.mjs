@@ -68,12 +68,12 @@ export async function verifyVisualJourney({evaluate,waitFor,capture,cdp,origin})
   await click("summary[aria-label='More record actions']");await shot("10e-record-menu");
   await shot("10c-history-assistant","#appRoot button[onclick*=\"navigateTo('assistant'\"]");
   await text("#appRoot button","Edit");await shot("10b-edit");await text("#inAppModalContent button","Cancel");
-  await text("#appRoot button","Plan care");await shot("12-reminder");
+  await text("#appRoot button","Set a care reminder / plan");await shot("12-reminder");
   await evaluate("document.querySelector('#hubReminder').value='2027-02-15'");
   await text("#inAppModalContent button","Save plan");
   await go("#home");await shot("01b-home-with-saved-care");
   await evaluate("document.querySelector('#homeSaved button').click()");await waitFor("state.activeScreen==='history'");
-  await text("#appRoot button","Plan care");await click("#inAppModalContent [aria-label='Close dialog']");
+  await text("#appRoot button","Edit reminder / plan");await click("#inAppModalContent [aria-label='Close dialog']");
   assert.ok(await sheetClosed(),"Closing plan must remove the rendered backdrop");
   await go("#care");await waitFor("state.activeScreen==='centre'");await shot("09-my-care");
   await text("#appRoot button","+ Add");await shot("09b-add-menu");await text("#inAppModalContent button","Add external record");

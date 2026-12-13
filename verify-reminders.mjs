@@ -44,6 +44,12 @@ export async function verifyReminders({evaluate,waitFor,capture,cdp,origin}){
   await button("Preview demonstration booking");await button("Confirm demonstration");
   assert.equal((await saved())[0].reminder,twelve);
   assert.equal((await saved())[0].records,1);
+  // Opting out of the new reminder must not delete an earlier saved date.
+  await evaluate("closeInAppModal();openFamilyOption('washer',false,{profileId:"+JSON.stringify(id)+"})");
+  await waitFor("!!document.querySelector('.care-reminder-toggle')");
+  assert.equal(await evaluate("document.querySelector('.care-reminder-toggle').checked"),false);
+  await button("Preview demonstration booking");await button("Confirm demonstration");
+  assert.equal((await saved())[0].reminder,twelve);
   await evaluate("closeInAppModal();editHubPlan("+JSON.stringify(id)+")");
   await set("#hubReminder",six);await set("#hubPlanDate",twelve);await click("#hubPlanForm .primary");
   assert.equal((await saved())[0].reminder,six);
