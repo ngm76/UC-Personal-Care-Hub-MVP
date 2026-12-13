@@ -74,12 +74,12 @@ function navigateTo(screen,id=null){
 }
 function selectedHistory(){
   const p=state.appliances[state.selectedApplianceId];
-  return {profile:p.name,records:p.records.filter(r=>selection.has(r.id)).map(r=>({
-    profile:p.name,date:r.date,source:r.source,work:r.workPerformed,parts:r.partsRecorded||"Not documented.",
+  return {profile:careName(p),records:p.records.filter(r=>selection.has(r.id)).map(r=>({
+    profile:careName(p),date:r.date,source:r.source,work:r.workPerformed,parts:r.partsRecorded||"Not documented.",
     warranty:r.warrantyFlag||"Not documented.",notes:r.notes||"Not documented."}))};
 }
 function selectRecord(id,checked){
-  if(checked && selection.size>=20){showToast("Select at most 20 visits.");render();return;}
+  if(checked && selection.size>=8){showToast("Select at most 8 visits.");render();return;}
   if(checked)selection.add(id);else selection.delete(id);
   invalidate();render();
 }
@@ -164,11 +164,21 @@ function saveReportToCareCentre(){
 function viewWithoutSaving(){state.showAiSimulator=true;state.draftReport=newDraft();state.editingReport=false;navigateTo("centre");showToast("Draft discarded. No report saved.");}
 function editRecord(profileId,id){
   const r=state.appliances[profileId].records.find(r=>r.id===id);
-  const fields=[["date","Service date"],["workPerformed","Work performed"],["partsRecorded","Parts"],["warrantyFlag","Warranty"],["notes","Visit notes"],["covered","Covered component (bearing, filter, pump, motor or unknown)"],["expires","Documented expiry (optional)"]];
-  openInAppModal(`<form id="recordForm" class="p-4 space-y-3"><h3 class="font-bold">Edit saved record</h3>${fields.map(([key,label])=>`<label class="block text-xs">${label}<input class="w-full border rounded-lg p-2" id="field-${key}" type="${["date","expires"].includes(key)?"date":"text"}" maxlength="1200" ${(key==="workPerformed")?"required":""} value="${escapeHtml(r[key]||"")}"></label>`).join("")}<button class="bg-black text-white p-2 rounded-lg">Save changes</button> <button type="button" onclick="closeInAppModal()">Cancel</button></form>`);
+  const profile=state.appliances[profileId],personal=careKind(profile)==="personal";
+  const category=profile.category||categoryOf(profile.name);
+  const componentRelevant=["washer","purifier"].includes(category)||["bearing","filter","pump","motor"].includes(r.covered);
+  const fields=[["date","Service date"],["workPerformed","Service notes"],...(!personal?[["partsRecorded","Parts or materials"],["warrantyFlag","Documented warranty"],...(componentRelevant?[["covered","Covered component (bearing, filter, pump, motor or unknown)"]]:[]),["expires","Documented expiry (optional)"]]:[]),["notes","Visit notes"]];
+  openInAppModal(`<form id="recordForm" class="p-4 space-y-3"><h3 class="font-bold">Edit saved record</h3>${fields.map(([key,label])=>`<label class="block text-xs">${label}<input class="w-full border rounded-lg p-2" id="field-${key}" type="${["date","expires"].includes(key)?"date":"text"}" maxlength="1200" ${(key==="workPerformed")?"required":""} value="${escapeHtml(r[key]||"")}"></label>`).join("")}<div class="dialog-actions"><button class="primary">Save changes</button><button class="light" type="button" onclick="closeInAppModal()">Cancel</button></div></form>`);
   $id("recordForm").onsubmit=e=>{e.preventDefault();if(commit(data=>{
     const dest=data.appliances[profileId].records.find(v=>v.id===id);
+    const oldWork=dest.workPerformed,oldParts=dest.partsRecorded;
     for(const [k] of fields)dest[k]=$id("field-"+k).value.trim();
+    // Edited work/materials can invalidate a fictional observation or guidance.
+    if(dest.details&&(oldWork!==dest.workPerformed||oldParts!==dest.partsRecorded)){
+      dest.details={category:dest.details.category,reference:dest.details.reference,guidance:"Not documented after customer edit."};
+      dest.covered="unknown";dest.expires="";
+      dest.warrantyFlag="Coverage unconfirmed after work/materials edit; review original terms.";
+    }
     if(!["bearing","filter","pump","motor"].includes(dest.covered))dest.covered="unknown";
     if(dest.expires && (!dest.date || dest.expires<dest.date))throw Error("Invalid expiry");
     if(!dest.workPerformed)throw Error("Empty work");
@@ -177,7 +187,7 @@ function editRecord(profileId,id){
 }
 function removeRecord(profileId,id){
   if(!confirm("Remove this visit from local history?"))return;
-  if(commit(data=>{const p=data.appliances[profileId];p.records=p.records.filter(r=>r.id!==id);if(id===washerVisit.id)delete p.preferredPro;})){render();}
+  if(commit(data=>{const p=data.appliances[profileId];p.records=p.records.filter(r=>r.id!==id);if(!p.records.some(r=>r.details?.reference===p.preferredPro))delete p.preferredPro;})){render();}
 }
 async function refreshAiHistorySummary(){
   const data=selectedHistory(), generation=++revision;
@@ -185,28 +195,37 @@ async function refreshAiHistorySummary(){
     if(revision===generation){state.aiHistorySummary[state.selectedApplianceId]=result.summary;render();}
   }catch(e){if(revision===generation)showToast(e.message);}
 }
-async function draftExternal(button){
+function draftExternal(button){
   const notes=$id("externalNotes").value.trim();
   if(!notes){showToast("Describe the previous visit first.");return;}
-  button.disabled=true;
-  try{
-    const draft=await careRequest("report",{notes});
-    if(!button.isConnected || $id("inAppModalBackdrop").classList.contains("hidden"))return;
-    $id("extWork").value=draft.workPerformed;
-    $id("extParts").value=draft.partsRecorded;
-    $id("extWarranty").value=draft.warrantyStatus;
-    $id("extNotes").value=draft.professionalNotes;
-    showToast("Review the draft and choose its care profile.");
-  }catch(error){showToast(error.message);}finally{button.disabled=false;}
+  // Preserve the customer's actual wording; never infer completion, dates, parts or coverage.
+  // No HTTP request is made for external notes.
+  $id("extWork").value=notes;
+  const category=categoryOf(notes);
+  if(familyCategorySupported(category) && !$id("extCategory").value && !$id("extAppliance").value.trim()){
+    $id("extCategory").value=category;
+  }
+  $id("extReview").hidden=false;
+  if(typeof updateExternalFormPresentation==="function")updateExternalFormPresentation();
+  showToast("Draft copied from your description. Confirm the subject and edit any details.");
 }
+
 function submitExternalRecord(e){
   e.preventDefault();
   const name=$id("extAppliance").value.trim(), work=$id("extWork").value.trim();
   if($id("extExpires").value && (!$id("extDate").value || $id("extExpires").value<$id("extDate").value)){showToast("Set a service date on or before the recorded expiry.");return;}
   if(!name||!work){showToast("Enter a profile and work performed.");return;}
   let profileId;
+  const requested=$id("extCategory")?.value||"";
+  const existing=Object.values(state.appliances).find(p=>p.name.toLowerCase()===name.toLowerCase()||careName(p).toLowerCase()===name.toLowerCase());
+  const existingKind=existing&&(existing.category||categoryOf(existing.name));
+  if(existing && existing.records.length && requested && requested!==existingKind){showToast("This subject has a different service type. Choose a new label for the new subject.");return;}
   if(commit(data=>{
-    const p=profileFor(data,name);profileId=p.id;p.records.push({id:crypto.randomUUID(),date:$id("extDate").value,
+    const p=existing?data.appliances[existing.id]:profileFor(data,name);profileId=p.id;
+    if(requested && (!existing || !p.records.length)){
+      p.category=requested;p.kind=familyOptions.find(o=>o.id===requested)?.kind||"asset";
+    }
+    p.records.push({id:crypto.randomUUID(),date:$id("extDate").value,
       source:"External customer record",covered:$id("extCovered").value,expires:$id("extExpires").value,providerType:$id("extProvider").value,workPerformed:work,partsRecorded:$id("extParts").value.trim(),
       warrantyFlag:$id("extWarranty").value.trim()||"Not documented.",notes:[$id("extNotes").value.trim(),"Customer-reported provider: "+$id("extProvider").value].filter(Boolean).join(" · ")});
   })){navigateTo("history",profileId);showToast("External record saved.");}

@@ -29,6 +29,17 @@ class ContinuityTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result.outcome,expected)
             self.assertEqual(result.evidence,[])
 
+    async def test_explicit_purifier_installation_live_scope(self):
+        with patch("continuity.completion", return_value=('{"tool":"get_service_options","appliance":"purifier"}', {})) as provider:
+            result = await hub.advise(self.request(["installation"], category="purifier"), True)
+            self.assertEqual(result.outcome, "Possible service option")
+            self.assertEqual(result.evidence, [])
+            self.assertEqual(provider.call_args.kwargs["schema"]["properties"]["tool"]["enum"], ["get_service_options"])
+        with patch("continuity.completion", return_value=('{"tool":"clarify","appliance":"purifier"}', {})):
+            with self.assertRaises(HTTPException) as err:
+                await hub.advise(self.request(["installation"], category="purifier"), True)
+            self.assertEqual(err.exception.status_code, 502)
+
     async def test_recurrence_asks_for_component_then_checks(self):
         result=await hub.advise(self.request(["recurrence"]),False)
         self.assertEqual(result.outcome,"Clarification needed")
@@ -80,6 +91,19 @@ class ContinuityTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValidationError):
             self.request(["noise"], private_notes="canary")
 
+    async def test_non_appliance_recovery_and_preference_privacy(self):
+        visit=self.visit.model_copy(update={"category":"carpenter","covered":"unknown"})
+        other=self.visit.model_copy(update={"category":"plumber"})
+        d=self.request(["coverage"],category="carpenter",visits=[visit,other],preference="fragrance-free")
+        with patch("continuity.completion",return_value=('{"tool":"check_warranty_conditions","appliance":"carpenter"}',{})) as call:
+            result=await hub.advise(d,True)
+            self.assertEqual(result.outcome,"Coverage unknown")
+            self.assertEqual(result.evidence,[visit.id])
+            prompt=call.call_args.args[2]
+            self.assertNotIn("fragrance-free",prompt)
+            self.assertNotIn(visit.id,prompt)
+            self.assertNotIn(visit.expires,prompt)
+
     async def test_invalid_tool_scope_and_malformed_replies(self):
         for raw in ['{}','{"tool":"get_service_history","appliance":"purifier"}',
                     '{"tool":"get_service_options","appliance":"washer"}','{"tool":"invent","appliance":"washer"}']:
@@ -96,3 +120,16 @@ class ContinuityTests(unittest.IsolatedAsyncioTestCase):
             await hub.advise(self.request(["history"]),True)
         self.assertEqual(err.exception.status_code,429)
         provider.assert_not_called()
+
+    async def test_scope_followup_no_booking_or_provider_invention(self):
+        for category, signals in [("electrician", ["scope_question","fan_context","installation"]), ("other", ["scope_question","cleaning_task","fan_context"])]:
+            d = self.request(signals, category=category, visits=[])
+            offline = await hub.advise(d, False)
+            self.assertEqual(offline.tool, "abstain")
+            self.assertEqual(offline.outcome, "Scope needs confirmation")
+            self.assertIn("price", offline.message)
+            self.assertEqual(offline.evidence, [])
+            with patch("continuity.completion", return_value=(hub.json.dumps({"tool":"abstain","appliance":category}), {})) as call:
+                live = await hub.advise(d, True)
+                self.assertEqual((live.mode, live.message), ("groq",offline.message))
+                self.assertEqual(call.call_args.kwargs["schema"]["properties"]["tool"]["enum"], ["abstain"])

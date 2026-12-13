@@ -1,0 +1,725 @@
+[
+  {
+    "id": "ac",
+    "family": "AC & appliance repair",
+    "title": "AC repair",
+    "kind": "asset",
+    "scope": "AC fault assessment; confirm diagnosis and work scope.",
+    "work": "Cooling assessment completed in the fictional visit.",
+    "url": "https://www.urbancompany.com/delhi-ncr",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official listing reference; local simulation does not confirm current variant, location, prices or warranty.",
+    "supported_tasks": [
+      "AC fault assessment; confirm diagnosis and work scope."
+    ],
+    "exclusions": [
+      "Only the referenced service is supported; exact inclusions, price, local availability, provider allocation and warranty entitlement are not established."
+    ],
+    "source_type": "listing_reference"
+  },
+  {
+    "id": "washer",
+    "family": "AC & appliance repair",
+    "title": "Washing machine check-up",
+    "kind": "asset",
+    "scope": "Assessment only; replacement is not implied.",
+    "work": "Washing machine assessed; no replacement documented.",
+    "url": "https://www.urbancompany.com/delhi-ncr",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official listing reference; local simulation does not confirm current variant, location, prices or warranty.",
+    "supported_tasks": [
+      "Assessment only; replacement is not implied."
+    ],
+    "exclusions": [
+      "Only the referenced service is supported; exact inclusions, price, local availability, provider allocation and warranty entitlement are not established."
+    ],
+    "source_type": "listing_reference"
+  },
+  {
+    "id": "purifier",
+    "family": "AC & appliance repair",
+    "title": "Water Purifier Service & Installation",
+    "kind": "asset",
+    "scope": "Confirm model, installation versus servicing, and actual scope.",
+    "work": "Purifier checked; exact parts and coverage not documented.",
+    "url": "https://www.urbancompany.com/delhi-ncr",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official listing reference; local simulation does not confirm current variant, location, prices or warranty.",
+    "supported_tasks": [
+      "Confirm model, installation versus servicing, and actual scope."
+    ],
+    "exclusions": [
+      "Only the referenced service is supported; exact inclusions, price, local availability, provider allocation and warranty entitlement are not established."
+    ],
+    "source_type": "listing_reference"
+  },
+  {
+    "id": "cleaning",
+    "family": "Cleaning & pest control",
+    "title": "Furnished apartment - Home deep cleaning",
+    "kind": "space",
+    "scope": "Confirm rooms, surfaces and exclusions.",
+    "work": "Agreed rooms cleaned in the demonstration; exclusions not documented.",
+    "url": "https://www.urbancompany.com/delhi-ncr-professional-home-cleaning",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official listing reference; local simulation does not confirm current variant, location, prices or warranty.",
+    "supported_tasks": [
+      "Confirm rooms, surfaces and exclusions."
+    ],
+    "exclusions": [
+      "Whole-home cleaning excludes some individual tasks (e.g. utensils, walls and ceilings, floor polishing and wet shampooing of upholstery); confirm the variant."
+    ],
+    "source_type": "listing_reference"
+  },
+  {
+    "id": "pest",
+    "family": "Cleaning & pest control",
+    "title": "Kitchen/Bathroom pest control",
+    "kind": "space",
+    "scope": "Confirm affected areas and provider instructions.",
+    "work": "Kitchen and bathroom treatment recorded; instructions not documented.",
+    "url": "https://www.urbancompany.com/delhi-ncr",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official listing reference; local simulation does not confirm current variant, location, prices or warranty.",
+    "supported_tasks": [
+      "Confirm affected areas and provider instructions."
+    ],
+    "exclusions": [
+      "Only the referenced service is supported; exact inclusions, price, local availability, provider allocation and warranty entitlement are not established."
+    ],
+    "source_type": "listing_reference"
+  },
+  {
+    "id": "women_grooming",
+    "family": "Women's salon & spa",
+    "title": "Threading",
+    "kind": "personal",
+    "scope": "Confirm the requested grooming area.",
+    "work": "Threading recorded; finish preference not documented.",
+    "url": "https://www.urbancompany.com/delhi-ncr",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official listing reference; local simulation does not confirm current variant, location, prices or warranty.",
+    "supported_tasks": [
+      "Confirm the requested grooming area."
+    ],
+    "exclusions": [
+      "Only the referenced service is supported; exact inclusions, price, local availability, provider allocation and warranty entitlement are not established."
+    ],
+    "source_type": "listing_reference"
+  },
+  {
+    "id": "women_spa",
+    "family": "Women's salon & spa",
+    "title": "Stress relief Swedish massage",
+    "kind": "personal",
+    "scope": "Relaxation service only; no medical suitability assessment.",
+    "work": "Relaxation session recorded; no clinical outcome.",
+    "url": "https://www.urbancompany.com/delhi-ncr-spa-at-home/",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official listing reference; local simulation does not confirm current variant, location, prices or warranty.",
+    "supported_tasks": [
+      "Relaxation service only; no medical suitability assessment."
+    ],
+    "exclusions": [
+      "Only the referenced service is supported; exact inclusions, price, local availability, provider allocation and warranty entitlement are not established."
+    ],
+    "source_type": "listing_reference"
+  },
+  {
+    "id": "men_grooming",
+    "family": "Men's grooming & massage",
+    "title": "Haircut for men",
+    "kind": "personal",
+    "scope": "Confirm desired haircut style.",
+    "work": "Haircut recorded; style preference not documented.",
+    "url": "https://www.urbancompany.com/delhi-ncr",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official listing reference; local simulation does not confirm current variant, location, prices or warranty.",
+    "supported_tasks": [
+      "Confirm desired haircut style."
+    ],
+    "exclusions": [
+      "Only the referenced service is supported; exact inclusions, price, local availability, provider allocation and warranty entitlement are not established."
+    ],
+    "source_type": "listing_reference"
+  },
+  {
+    "id": "men_massage",
+    "family": "Men's grooming & massage",
+    "title": "Sublime Swedish massage",
+    "kind": "personal",
+    "scope": "Relaxation service only; no medical suitability assessment.",
+    "work": "Relaxation session recorded; no clinical outcome.",
+    "url": "https://www.urbancompany.com/delhi-ncr-massage-for-men-luxe",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official listing reference; local simulation does not confirm current variant, location, prices or warranty.",
+    "supported_tasks": [
+      "Relaxation service only; no medical suitability assessment."
+    ],
+    "exclusions": [
+      "Only the referenced service is supported; exact inclusions, price, local availability, provider allocation and warranty entitlement are not established."
+    ],
+    "source_type": "listing_reference"
+  },
+  {
+    "id": "electrician",
+    "family": "Electrician, plumber & carpenter",
+    "title": "Electrician consultation",
+    "kind": "space",
+    "scope": "Consultation only; repair is not guaranteed.",
+    "work": "Fixture reviewed; repair or replacement not documented.",
+    "url": "https://www.urbancompany.com/delhi-ncr",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official listing reference; local simulation does not confirm current variant, location, prices or warranty.",
+    "supported_tasks": [
+      "Consultation only; repair is not guaranteed."
+    ],
+    "exclusions": [
+      "Only the referenced service is supported; exact inclusions, price, local availability, provider allocation and warranty entitlement are not established."
+    ],
+    "source_type": "listing_reference"
+  },
+  {
+    "id": "plumber",
+    "family": "Electrician, plumber & carpenter",
+    "title": "Plumber consultation",
+    "kind": "space",
+    "scope": "Consultation only; repair is not guaranteed.",
+    "work": "Plumbing fixture reviewed; work beyond assessment not documented.",
+    "url": "https://www.urbancompany.com/delhi-ncr",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official listing reference; local simulation does not confirm current variant, location, prices or warranty.",
+    "supported_tasks": [
+      "Consultation only; repair is not guaranteed."
+    ],
+    "exclusions": [
+      "Only the referenced service is supported; exact inclusions, price, local availability, provider allocation and warranty entitlement are not established."
+    ],
+    "source_type": "listing_reference"
+  },
+  {
+    "id": "carpenter",
+    "family": "Electrician, plumber & carpenter",
+    "title": "Wall shelf installation",
+    "kind": "space",
+    "scope": "Wall mounting only; ceiling mounting and other work require confirmation.",
+    "work": "Wall shelf installation simulated; materials not documented.",
+    "url": "https://www.urbancompany.com/delhi-ncr",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official listing reference; local simulation does not confirm current variant, location, prices or warranty.",
+    "supported_tasks": [
+      "Wall mounting only; ceiling mounting and other work require confirmation."
+    ],
+    "exclusions": [
+      "Only the referenced service is supported; exact inclusions, price, local availability, provider allocation and warranty entitlement are not established."
+    ],
+    "source_type": "listing_reference"
+  },
+  {
+    "id": "painting",
+    "family": "Painting & home improvement",
+    "title": "Home Painting Consultation",
+    "kind": "project",
+    "scope": "Assessment only; no finished painting or guarantee implied.",
+    "work": "Painting consultation completed; no paint applied.",
+    "url": "https://www.urbancompany.com/delhi-ncr-painting-shp-sku-survey",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official listing reference; local simulation does not confirm current variant, location, prices or warranty.",
+    "supported_tasks": [
+      "Assessment only; no finished painting or guarantee implied."
+    ],
+    "exclusions": [
+      "Only the referenced service is supported; exact inclusions, price, local availability, provider allocation and warranty entitlement are not established."
+    ],
+    "source_type": "listing_reference"
+  },
+  {
+    "id": "waterproofing",
+    "family": "Painting & home improvement",
+    "title": "Waterproofing consultation",
+    "kind": "project",
+    "scope": "Assessment only; treatment scope requires confirmation.",
+    "work": "Waterproofing consultation completed; no treatment recorded.",
+    "url": "https://www.urbancompany.com/delhi-ncr-painting-shp-sku-survey",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official listing reference; local simulation does not confirm current variant, location, prices or warranty.",
+    "supported_tasks": [
+      "Assessment only; treatment scope requires confirmation."
+    ],
+    "exclusions": [
+      "Only the referenced service is supported; exact inclusions, price, local availability, provider allocation and warranty entitlement are not established."
+    ],
+    "source_type": "listing_reference"
+  },
+  {
+    "id": "wall_panels",
+    "family": "Painting & home improvement",
+    "title": "Wall panels consultation (Statement walls)",
+    "kind": "project",
+    "scope": "Consultation only; installation requires a separate scope confirmation.",
+    "work": "Wall panel consultation completed; no installation recorded.",
+    "url": "https://www.urbancompany.com/delhi-ncr-wall-makeover",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official listing reference; local simulation does not confirm current variant, location, prices or warranty.",
+    "supported_tasks": [
+      "Consultation only; installation requires a separate scope confirmation."
+    ],
+    "exclusions": [
+      "Only the referenced service is supported; exact inclusions, price, local availability, provider allocation and warranty entitlement are not established."
+    ],
+    "source_type": "listing_reference"
+  },
+  {
+    "id": "bathroom_cleaning",
+    "family": "Cleaning & pest control",
+    "title": "Intense bathroom cleaning",
+    "kind": "space",
+    "scope": "One bathroom or bathroom deep cleaning; confirm number of bathrooms and exact surfaces.",
+    "work": "Fictional demo visit for Intense bathroom cleaning.",
+    "url": "https://www.urbancompany.com/delhi-ncr-professional-bathroom-cleaning",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official UC listing/category reference; scope is limited to the cited service. Confirm current variant and local availability.",
+    "source_type": "listing_reference",
+    "supported_tasks": [
+      "Bathroom floor and tile deep cleaning; tough surface stains."
+    ],
+    "exclusions": [
+      "No plumbing repair, specialist mould treatment or guaranteed stain removal."
+    ],
+    "match": {
+      "action": "cleaning",
+      "object_pattern": "\\b(?:bathrooms?|toilets?)\\b",
+      "exclude_pattern": "\\b(?:taps?|faucets?|sinks?|drains?|pipes?|mould|mold|mildew)\\b",
+      "context": "bathroom_context"
+    }
+  },
+  {
+    "id": "fan_cleaning",
+    "family": "Cleaning & pest control",
+    "title": "Ceiling fan cleaning",
+    "kind": "asset",
+    "scope": "Ceiling fan cleaning; confirm that the fan is ceiling-mounted before proceeding.",
+    "work": "Fictional demo visit for Ceiling fan cleaning.",
+    "url": "https://www.urbancompany.com/delhi-ncr-professional-kitchen-cleaning",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official UC listing/category reference; scope is limited to the cited service. Confirm current variant and local availability.",
+    "source_type": "listing_reference",
+    "supported_tasks": [
+      "Cleaning a ceiling fan; confirm access and scope."
+    ],
+    "exclusions": [
+      "Not electrical repair, installation, exhaust fan or wall fan cleaning."
+    ],
+    "match": {
+      "action": "cleaning",
+      "object_pattern": "\\b(?:fans?)\\b",
+      "exclude_pattern": "\\b(?:exhaust|wall|pedestal|table|tower)\\s+fan\\b",
+      "context": "fan_context"
+    }
+  },
+  {
+    "id": "exhaust_cleaning",
+    "family": "Cleaning & pest control",
+    "title": "Kitchen exhaust fan cleaning",
+    "kind": "asset",
+    "scope": "Cleaning the kitchen exhaust fan; confirm fixture and access.",
+    "work": "Fictional demo visit for Kitchen exhaust fan cleaning.",
+    "url": "https://www.urbancompany.com/delhi-ncr-professional-kitchen-cleaning",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official UC listing/category reference; scope is limited to the cited service. Confirm current variant and local availability.",
+    "source_type": "listing_reference",
+    "supported_tasks": [
+      "Kitchen exhaust fan cleaning."
+    ],
+    "exclusions": [
+      "Not electrical repair or chimney motor work."
+    ],
+    "match": {
+      "action": "cleaning",
+      "object_pattern": "\\bexhaust fan\\b"
+    }
+  },
+  {
+    "id": "sofa_cleaning",
+    "family": "Cleaning & pest control",
+    "title": "Sofa cleaning (fabric or leather)",
+    "kind": "asset",
+    "scope": "UC lists separate fabric and leather sofa cleaning; confirm material, seat count and stain before selecting the variant.",
+    "work": "Fictional demo visit for Sofa cleaning (fabric or leather).",
+    "url": "https://www.urbancompany.com/delhi-ncr-professional-sofa-cleaning",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official UC listing/category reference; scope is limited to the cited service. Confirm current variant and local availability.",
+    "source_type": "category_reference",
+    "supported_tasks": [
+      "Fabric or leather sofa cleaning; relevant material-specific option."
+    ],
+    "exclusions": [
+      "Not upholstery repair; stain removal not guaranteed. No automatic selection of fabric or leather."
+    ],
+    "match": {
+      "action": "cleaning",
+      "object_pattern": "\\b(?:sofas?|couch(?:es)?|upholstery)\\b",
+      "context": "sofa_context"
+    }
+  },
+  {
+    "id": "kitchen_cleaning",
+    "family": "Cleaning & pest control",
+    "title": "Complete kitchen cleaning",
+    "kind": "space",
+    "scope": "Kitchen objects and surfaces; confirm exact cabinets, appliances and exclusions for the chosen variant.",
+    "work": "Fictional demo visit for Complete kitchen cleaning.",
+    "url": "https://www.urbancompany.com/delhi-ncr-professional-kitchen-cleaning",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official UC listing/category reference; scope is limited to the cited service. Confirm current variant and local availability.",
+    "source_type": "listing_reference",
+    "supported_tasks": [
+      "Kitchen-wide cleaning; surface and object cleaning."
+    ],
+    "exclusions": [
+      "Not standalone appliance repair or automatic whole-home clean."
+    ],
+    "match": {
+      "action": "cleaning",
+      "object_pattern": "\\bkitchens?\\b",
+      "exclude_pattern": "\\b(?:fans?|chimneys?|fridges?|refrigerators?|microwaves?|stoves?|taps?|sinks?|cabinets?|tiles?|windows?|filters?)\\b"
+    }
+  },
+  {
+    "id": "chimney_cleaning",
+    "family": "Cleaning & pest control",
+    "title": "Regular chimney cleaning",
+    "kind": "asset",
+    "scope": "Exterior, mesh and filters; confirm chimney type. The regular listing excludes motor work, repair and automatic chimney cleaning.",
+    "work": "Fictional demo visit for Regular chimney cleaning.",
+    "url": "https://www.urbancompany.com/delhi-ncr-professional-kitchen-cleaning",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official UC listing/category reference; scope is limited to the cited service. Confirm current variant and local availability.",
+    "source_type": "listing_reference",
+    "supported_tasks": [
+      "Exterior, mesh and filter cleaning."
+    ],
+    "exclusions": [
+      "Motor cleaning, repair and automatic chimney cleaning excluded by the reference."
+    ],
+    "match": {
+      "action": "cleaning",
+      "object_pattern": "\\bchimneys?\\b",
+      "exclude_pattern": "\\b(?:motor|blower|automatic|deep chimney)\\b",
+      "context": "chimney_context"
+    }
+  },
+  {
+    "id": "chimney_repair",
+    "family": "AC & appliance repair",
+    "title": "Chimney check-up",
+    "kind": "asset",
+    "scope": "Assessment of a reported chimney fault; confirm model and repair scope.",
+    "work": "Fictional demo visit for Chimney check-up.",
+    "url": "https://www.urbancompany.com/delhi-ncr-chimney-and-hob-repair",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official UC listing/category reference; scope is limited to the cited service. Confirm current variant and local availability.",
+    "source_type": "listing_reference",
+    "supported_tasks": [
+      "Chimney fault check-up."
+    ],
+    "exclusions": [
+      "No diagnosis, part replacement or warranty entitlement guaranteed."
+    ],
+    "match": {
+      "action": "repair",
+      "object_pattern": "\\bchimneys?\\b",
+      "context": "chimney_context"
+    }
+  },
+  {
+    "id": "ac_service",
+    "family": "AC & appliance repair",
+    "title": "Foam-jet AC service",
+    "kind": "asset",
+    "scope": "AC servicing/cleaning reference; confirm AC type and actual cleaning scope.",
+    "work": "Fictional demo visit for Foam-jet AC service.",
+    "url": "https://www.urbancompany.com/delhi-ncr/homes",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official UC listing/category reference; scope is limited to the cited service. Confirm current variant and local availability.",
+    "source_type": "listing_reference",
+    "supported_tasks": [
+      "AC servicing when customer requests routine cleaning."
+    ],
+    "exclusions": [
+      "Filter-only cleaning not verified; not gas refill, repair or installation."
+    ],
+    "match": {
+      "action": "cleaning",
+      "object_pattern": "\\b(?:ac|air conditioners?)\\b",
+      "exclude_pattern": "\\b(?:filters?|gas|refill|install)\\b",
+      "context": "ac_context"
+    }
+  },
+  {
+    "id": "washer_service",
+    "family": "AC & appliance repair",
+    "title": "Washing machine jet service",
+    "kind": "asset",
+    "scope": "Routine washing machine jet service; confirm model, eligibility and exact cleaning scope.",
+    "work": "Fictional demo visit for Washing machine jet service.",
+    "url": "https://www.urbancompany.com/delhi-ncr/homes",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official UC listing/category reference; scope is limited to the cited service. Confirm current variant and local availability.",
+    "source_type": "listing_reference",
+    "supported_tasks": [
+      "Washing machine cleaning/servicing reference."
+    ],
+    "exclusions": [
+      "Not fault repair, component replacement or a scheduled maintenance recommendation."
+    ],
+    "match": {
+      "action": "cleaning",
+      "object_pattern": "\\b(?:washers?|washing machines?)\\b",
+      "exclude_pattern": "\\b(?:filters?|repair|noise|leak|fault)\\b",
+      "context": "washer_context"
+    }
+  },
+  {
+    "id": "mattress_cleaning",
+    "family": "Cleaning & pest control",
+    "title": "Mattress cleaning",
+    "kind": "asset",
+    "scope": "Mattress cleaning reference; confirm mattress material, size and condition.",
+    "work": "Fictional demo visit for Mattress cleaning.",
+    "url": "https://www.urbancompany.com/delhi-ncr-professional-sofa-cleaning-janpath-barakhamba-new-delhi",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official UC listing/category reference; scope is limited to the cited service. Confirm current variant and local availability.",
+    "source_type": "listing_reference",
+    "supported_tasks": [
+      "Cleaning a mattress."
+    ],
+    "exclusions": [
+      "No stain removal guarantee, bed-frame repair or pest treatment."
+    ],
+    "match": {
+      "action": "cleaning",
+      "object_pattern": "\\bmattress(?:es)?\\b"
+    }
+  },
+  {
+    "id": "women_haircut",
+    "family": "Women's salon & spa",
+    "title": "Haircut for women",
+    "kind": "personal",
+    "scope": "Haircut according to requested style. The listing excludes blow-dry.",
+    "work": "Fictional demo visit for Haircut for women.",
+    "url": "https://www.urbancompany.com/delhi-ncr-women-hair-services",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official UC listing/category reference; scope is limited to the cited service. Confirm current variant and local availability.",
+    "source_type": "listing_reference",
+    "supported_tasks": [
+      "Haircut for women."
+    ],
+    "exclusions": [
+      "Blow-dry not included; no automatic hair treatment or additional package."
+    ],
+    "match": {
+      "action": "haircut",
+      "object_pattern": "\\b(?:haircut|hair cut)\\b.*\\b(?:women|woman|ladies|female)\\b|\\b(?:women|woman|ladies|female)\\b.*\\b(?:haircut|hair cut)\\b",
+      "context": "haircut_context"
+    }
+  },
+  {
+    "id": "beard_trim",
+    "family": "Men's grooming & massage",
+    "title": "Beard trimming & styling",
+    "kind": "personal",
+    "scope": "Beard shaping; confirm desired finish.",
+    "work": "Fictional demo visit for Beard trimming & styling.",
+    "url": "https://www.urbancompany.com/delhi-ncr-mens-grooming",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official UC listing/category reference; scope is limited to the cited service. Confirm current variant and local availability.",
+    "source_type": "listing_reference",
+    "supported_tasks": [
+      "Beard trimming and styling."
+    ],
+    "exclusions": [
+      "No haircut, colour or facial package implied."
+    ],
+    "match": {
+      "action": "grooming",
+      "object_pattern": "\\b(?:beard trim(?:ming)?|beard styl(?:ing|e)|trim (?:my|the) beard|beard only)\\b"
+    }
+  },
+  {
+    "id": "fan_install",
+    "family": "Electrician, plumber & carpenter",
+    "title": "Ceiling fan installation",
+    "kind": "asset",
+    "scope": "UC lists regular, decorative and smart/BLDC installation variants; confirm the fan type and mounting scope.",
+    "work": "Fictional demo visit for Ceiling fan installation.",
+    "url": "https://www.urbancompany.com/delhi-ncr-electricians",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official UC listing/category reference; scope is limited to the cited service. Confirm current variant and local availability.",
+    "source_type": "category_reference",
+    "supported_tasks": [
+      "Ceiling fan installation; select matching fan type with provider."
+    ],
+    "exclusions": [
+      "Not fan cleaning, repair, hardware supply or allocation guarantee."
+    ],
+    "match": {
+      "action": "installation",
+      "object_pattern": "\\b(?:ceiling fan|regular fan|decorative fan|smart fan|bldc fan)\\b",
+      "context": "fan_context",
+      "require_object": true
+    }
+  },
+  {
+    "id": "fan_repair",
+    "family": "Electrician, plumber & carpenter",
+    "title": "Fan repair",
+    "kind": "asset",
+    "scope": "Regular fan repair reference. Confirm model; the listing excludes BLDC/smart fan repair.",
+    "work": "Fictional demo visit for Fan repair.",
+    "url": "https://www.urbancompany.com/delhi-ncr-electricians",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official UC listing/category reference; scope is limited to the cited service. Confirm current variant and local availability.",
+    "source_type": "listing_reference",
+    "supported_tasks": [
+      "Regular fan repair assessment."
+    ],
+    "exclusions": [
+      "BLDC/smart fan repair excluded; no diagnosis or guaranteed repair."
+    ],
+    "match": {
+      "action": "repair",
+      "object_pattern": "\\b(?:regular|standard|ordinary|non.smart) (?:ceiling )?fan\\b",
+      "exclude_pattern": "\\b(?:bldc|smart)\\b",
+      "context": "fan_context",
+      "require_object": true
+    }
+  },
+  {
+    "id": "tap_repair",
+    "family": "Electrician, plumber & carpenter",
+    "title": "Tap repair",
+    "kind": "asset",
+    "scope": "Tap repair reference; confirm leak source and fixture type.",
+    "work": "Fictional demo visit for Tap repair.",
+    "url": "https://www.urbancompany.com/delhi-ncr-plumbers/",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official UC listing/category reference; scope is limited to the cited service. Confirm current variant and local availability.",
+    "source_type": "listing_reference",
+    "supported_tasks": [
+      "Tap fault repair enquiry."
+    ],
+    "exclusions": [
+      "No automatic replacement, part supply, price or warranty claim."
+    ],
+    "match": {
+      "action": "repair",
+      "object_pattern": "\\btap repair\\b|\\brepair (?:my|the|a) tap\\b",
+      "context": "tap_context",
+      "require_object": true
+    }
+  },
+  {
+    "id": "curtain_rod",
+    "family": "Electrician, plumber & carpenter",
+    "title": "Curtain rod installation",
+    "kind": "asset",
+    "scope": "Curtain rod installation reference; confirm wall material and fixings.",
+    "work": "Fictional demo visit for Curtain rod installation.",
+    "url": "https://www.urbancompany.com/delhi-ncr-carpenters/",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official UC listing/category reference; scope is limited to the cited service. Confirm current variant and local availability.",
+    "source_type": "listing_reference",
+    "supported_tasks": [
+      "Wall-mounted curtain rod installation enquiry."
+    ],
+    "exclusions": [
+      "Ceiling-mounted track, hardware supply and exact installation scope unconfirmed."
+    ],
+    "match": {
+      "action": "installation",
+      "object_pattern": "\\bcurtain rods?\\b.*\\bwall\\b|\\bwall\\b.*\\bcurtain rods?\\b",
+      "exclude_pattern": "\\bceiling\\b"
+    }
+  },
+  {
+    "id": "waxing",
+    "family": "Women's salon & spa",
+    "title": "Spatula waxing (Full arms, legs & underarms)",
+    "kind": "personal",
+    "scope": "Waxing for the listed body areas; confirm method and suitability before choosing.",
+    "work": "Fictional demo visit for Spatula waxing (Full arms, legs & underarms).",
+    "url": "https://www.urbancompany.com/discovery",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official UC listing/category reference; scope is limited to the cited service. Confirm current variant and local availability.",
+    "source_type": "listing_reference",
+    "supported_tasks": [
+      "Full arms, legs and underarms waxing."
+    ],
+    "exclusions": [
+      "Other body areas or medical suitability not established."
+    ],
+    "match": {
+      "action": "grooming",
+      "object_pattern": "\\bwax(?:ing)?\\b(?=.*\\barms\\b)(?=.*\\blegs\\b)(?=.*\\bunderarms\\b)"
+    }
+  },
+  {
+    "id": "partial_home_cleaning",
+    "family": "Cleaning & pest control",
+    "title": "Partial home cleaning",
+    "kind": "space",
+    "scope": "Customisable cleaning for selected areas, including bedrooms, living rooms and balconies. Confirm selected rooms, minimum package requirements, exact work and local availability before proceeding. A standalone single-room booking is not guaranteed.",
+    "work": "Fictional partial-home cleaning visit; actual work and outcome not recorded.",
+    "url": "https://www.urbancompany.com/delhi-ncr-professional-home-cleaning/",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official Delhi NCR Full Home/ By Room Cleaning listing, Partial home cleaning section.",
+    "source_type": "listing_reference",
+    "supported_tasks": [
+      "Select areas for a customised cleaning package, including bedroom, living room, bathroom, kitchen or balcony."
+    ],
+    "exclusions": [
+      "No confirmed single-room minimum, exact task inclusions, price, availability, repair or stain-removal guarantee."
+    ],
+    "match": {
+      "action": "cleaning",
+      "object_pattern": "\\b(?:bed[\\s-]*rooms?|living[\\s-]*rooms?|drawing[\\s-]*rooms?|balcon(?:y|ies)|partial home|selected rooms?)\\b",
+      "exclude_pattern": "\\b(?:whole|entire|full home|full house|full flat|full apartment|fans?|sofas?|couch(?:es)?|mattress(?:es)?|carpets?|curtains?|chimneys?|taps?|sinks?|windows?|walls?|ceilings?|ac|air conditioners?|bathrooms?|kitchens?)\\b",
+      "context": "room_cleaning_context"
+    }
+  }
+]

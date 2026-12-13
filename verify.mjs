@@ -1,5 +1,13 @@
 import {verifyHub} from "./verify-hub.mjs";
+import {verifyFamilies} from "./verify-families.mjs";
+import {verifyLiveFamilies} from "./verify-live-families.mjs";
+import {verifyDiscovery} from "./verify-discovery.mjs";
 import {verifyPassport} from "./verify-passport.mjs";
+import {verifyVisualJourney} from "./verify-visual.mjs";
+import {verifyCareConnections} from "./verify-care-connections.mjs";
+import {verifyConversation} from "./verify-conversation.mjs";
+import {verifySemantic} from "./verify-semantic.mjs";
+import {verifyComposer} from "./verify-composer.mjs";
 // Run with the project virtual environment active. Edge is used only for UI verification.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -46,7 +54,10 @@ try {
         if (data.id !== key) return;
         clearTimeout(timer);
         socket.removeEventListener("message",receive);
-        if (data.error || data.result?.exceptionDetails) fail(Error("Browser operation failed"));
+        if (data.error || data.result?.exceptionDetails) {
+          const detail=data.result?.exceptionDetails;
+          fail(Error("Browser operation failed ["+method+"]: "+(detail?.exception?.description||detail?.text||data.error?.message||"Unknown error")+(method==="Runtime.evaluate"?"\nExpression: "+String(params?.expression).slice(0,500):"")));
+        }
         else ok(data.result);
       }
       socket.addEventListener("message",receive);
@@ -55,16 +66,16 @@ try {
   }
   const evaluate = async (expression) => (await cdp("Runtime.evaluate", {expression, awaitPromise:true,returnByValue:true})).result.value;
   async function waitFor(expression) {
-    for (let attempt=0; attempt<100; attempt++) {
+    for (let attempt=0; attempt<(liveCheck?400:100); attempt++) {
       if (await evaluate(expression)) return;
       await delay(60);
     }
     throw Error("Timed out waiting for " + expression);
   }
-  const sizes={mobile:[390,844],desktop:[1440,960]};
+  const sizes={small:[360,740],mobile:[390,844],wide:[430,900],large:[440,900],desktop:[1440,960]};
   async function resize(size) {
     const [width,height]=sizes[size];
-    await cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:size==="mobile"});
+    await cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:size!=="desktop"});
   }
   async function capture(screen,size,selector) {
     await resize(size);
@@ -85,24 +96,45 @@ try {
       await writeFile(path.join(process.env.CARE_SCREENSHOTS,screen+"-"+size+".png"),Buffer.from(data,"base64"));
     }
   }
-  await waitFor("document.readyState==='complete' && document.querySelectorAll('.service').length===3");
-  await verifyHub({evaluate,waitFor,capture,cdp,origin,live:liveCheck});
+  await waitFor("document.readyState==='complete' && document.querySelectorAll('#familyServices .family-tile').length===6 && !document.querySelector('#services')");
+  if(process.env.HUB_VERIFY_COMPOSER==="1"){
+    if(liveCheck)throw Error("Composer checks are offline only");
+    await verifyComposer({evaluate,waitFor,capture,cdp,origin});
+    await cdp("Browser.close",{}).catch(()=>{});socket.close();
+  }else if(liveCheck || process.env.HUB_VERIFY_SEMANTIC==="1"){
+    if(!liveCheck)throw Error("Semantic comparison requires configured live AI. Offline regression uses existing switches.");
+    await verifySemantic({evaluate,waitFor,capture,cdp,origin});
+    await cdp("Browser.close",{}).catch(()=>{});socket.close();
+  }else if(process.env.HUB_VERIFY_CONVERSATION==="1"){
+    await verifyConversation({evaluate,waitFor,capture,cdp,origin,live:liveCheck});
+    await cdp("Browser.close",{}).catch(()=>{});socket.close();
+  }else if(process.env.HUB_VERIFY_CARE_CONNECTIONS==="1"){
+    if(liveCheck)throw Error("Care connection verification is offline only");
+    await verifyCareConnections({evaluate,waitFor,capture,cdp,origin});
+    await cdp("Browser.close",{}).catch(()=>{});socket.close();
+  }else if(process.env.HUB_VERIFY_DISCOVERY==="1"){
+    await verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live:liveCheck});
+    await cdp("Browser.close",{}).catch(()=>{});socket.close();
+  }else{
+  if(liveCheck && process.env.HUB_VERIFY_FAMILIES==="1"){
+    await verifyLiveFamilies({evaluate,waitFor,capture,cdp,origin});
+  }else await verifyHub({evaluate,waitFor,capture,cdp,origin,live:liveCheck});
   if(liveCheck){
     await cdp("Browser.close",{}).catch(()=>{});socket.close();
   }else{
   await cdp("Page.navigate",{url:origin});
-  await waitFor("document.readyState==='complete' && document.querySelectorAll('.service').length===3");
+  await waitFor("document.readyState==='complete' && document.querySelectorAll('#familyServices .family-tile').length===6 && !document.querySelector('#services')");
   for(const size of Object.keys(sizes)) await capture("home",size);
   await evaluate("document.querySelector('nav a[href=\"#care\"]').click()");
   await waitFor("document.querySelector('#appRoot')?.textContent.includes('Your home and personal care')");
-  for(const size of Object.keys(sizes)){
+  for(const size of ["mobile","desktop"]){
     await resize(size);
     assert.deepEqual(await evaluate("[...document.querySelectorAll('nav a')].map(a=>a.textContent)"),["Home","My Care","Ask AI","Profile"]);
     await verifyPassport({evaluate,waitFor,capture,cdp,origin,size});
     console.log("PASS integrated care workflow at "+size);
   }
   await cdp("Page.navigate",{url:origin});
-  await waitFor("document.querySelectorAll('.service').length===3");
+  await waitFor("document.querySelectorAll('#familyServices .family-tile').length===6 && !document.querySelector('#services')");
   const request="I need a curtain track installed on the ceiling.";
   await evaluate(`document.querySelector("#discovery").value=${JSON.stringify(request)};document.querySelector("#discover").requestSubmit()`);
   await waitFor("document.querySelectorAll('#quick button').length>0");
@@ -113,6 +145,7 @@ try {
   assert.equal(await evaluate("document.querySelector('#message').value"),choice);
   await evaluate("window.fetch=window.realFetch;document.querySelector('#retry').click()");
   await waitFor("!document.querySelector('#answer').hidden");
+  assert.equal(await evaluate("!document.querySelector('#form').hidden"),true);
   assert.ok((await evaluate("document.querySelector('#fit').textContent")).includes("scope unknown"));
   assert.ok((await evaluate("document.querySelector('#summary').value")).includes(choice));
   await capture("ask-ai","desktop");
@@ -139,17 +172,18 @@ try {
   assert.equal(await evaluate("document.querySelectorAll('#thread .you').length"),0);
   await evaluate("location.hash='home'");
   await waitFor("!document.querySelector('#home').hidden");
-  for(const topic of ["Repairs","Cleaning","Installation"]) {
-    await evaluate(`[...document.querySelectorAll('.service')].find(b=>b.textContent.includes('${topic}')).click()`);
-    await waitFor("!document.querySelector('#ask').hidden");
-    assert.ok((await evaluate("document.querySelector('#message').value")).length>8);
+  // The old example tiles have been removed from Home. Exercise the same
+  // three example requests through the real public Home discovery form.
+  assert.equal(await evaluate("document.querySelector('#services')===null && !document.querySelector('#home').innerText.includes('More discovery examples')"),true);
+  for(const [topic,exampleIndex] of [["Repairs",1],["Cleaning",2],["Installation",0]]) {
+    await evaluate("document.querySelector('#discovery').value=window.workspace.examples["+exampleIndex+"].request;document.querySelector('#discover').requestSubmit()");
+    await waitFor("!document.querySelector('#ask').hidden && !busy && document.querySelectorAll('#thread .you').length>0");
     if(topic==="Repairs") {
-      await evaluate("document.querySelector('#form').requestSubmit()");
       await waitFor("document.querySelector('#quick button')?.textContent==='Only during the spin cycle'");
       await capture("washer-follow-up","mobile");
       await evaluate("document.querySelector('#quick button').click()");
       await waitFor("document.querySelector('.hub-answer:last-child')?.innerText.includes('Washing machine fault assessment')");
-      await evaluate("document.querySelector('.hub-answer:last-child button').click()");
+      await evaluate("[...document.querySelectorAll('.hub-answer:last-child button')].find(b=>b.textContent==='Review service brief').click()");
       assert.ok((await evaluate("document.querySelector('#summary').value")).includes("Only during the spin cycle"));
       await evaluate("document.querySelector('#closeBrief').click()");
       await capture("washer-guidance","desktop");
@@ -158,6 +192,9 @@ try {
     await waitFor("!document.querySelector('#home').hidden");
   }
   console.log("PASS responsive three-screen navigation, category entry, contextual chips, retry, evidence card, copy payload, feedback, reset");
+  await verifyFamilies({evaluate,waitFor,capture,cdp,origin});
+  await verifyVisualJourney({evaluate,waitFor,capture,cdp,origin});
+  await verifyCareConnections({evaluate,waitFor,capture,cdp,origin});
   await cdp("Emulation.setDeviceMetricsOverride",{width:360,height:740,deviceScaleFactor:1,mobile:true});
   await cdp("Page.navigate",{url:origin + "/check.html"});
   for(let i=0;i<100;i++) {
@@ -187,6 +224,7 @@ try {
   for(let i=0;i<6;i++) assert.equal(await post('{"fixture":"synthetic-ping"}'),200);
   assert.equal(await post('{"fixture":"synthetic-ping"}'),429);
   console.log("PASS health, malformed JSON, invalid fixture, extra field, size, media type, request limit");
+  }
   }
 } finally {
   browser?.kill();

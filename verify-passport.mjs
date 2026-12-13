@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 
 export async function verifyPassport({evaluate,waitFor,capture,cdp,origin,size}) {
   const run = async code => evaluate(`(() => {${code}})()`);
-  const click = selector => run(`document.querySelector(${JSON.stringify(selector)}).click()`);
-  const textButton = label => run(`const b=[...document.querySelectorAll("#appRoot button, #inAppModalContent button, #ask button, dialog button, nav a")].find(b=>b.getClientRects().length && b.textContent.trim()===${JSON.stringify(label)}); if(!b)throw Error("Missing button");b.click();`);
+  const click = selector => run(`const b=document.querySelector(${JSON.stringify(selector)});const d=b.closest('details');if(d&&!d.open)d.querySelector('summary').click();b.click()`);
+  const textButton = label => run(`const all=[...document.querySelectorAll("#appRoot button, #inAppModalContent button, #ask button, dialog button, nav a")].filter(b=>b.textContent.trim()===${JSON.stringify(label)});let b=all.find(b=>b.getClientRects().length);if(!b){b=all.find(b=>b.closest('details')?.getClientRects().length);if(b)b.closest('details').querySelector('summary').click();}if(!b||!b.getClientRects().length)throw Error("Missing visible button: "+${JSON.stringify(label)});b.click();`);
   const fill = (id,value) => run(`const el=document.getElementById(${JSON.stringify(id)});el.value=${JSON.stringify(value)};el.dispatchEvent(new Event("input",{bubbles:true}));`);
   const fixture = "Cleaned the blue filter. Parts: replaced inlet seal. Observed normal flow.";
   const saved = () => evaluate("JSON.parse(localStorage.getItem('uc-care-passport-v2'))");
@@ -18,6 +18,7 @@ export async function verifyPassport({evaluate,waitFor,capture,cdp,origin,size})
     await waitFor("document.querySelector('button[onclick=\"toggleEditReport()\"]')?.disabled===false");
   }
   async function external(name,date,work){
+    if(await evaluate("state.activeScreen==='centre'"))await textButton("+ Add");
     await textButton("Add external record");
     await fill("extAppliance",name);await fill("extDate",date);await fill("externalNotes",work);await textButton("Create editable draft");await waitFor("document.querySelector('#extWork').value.length>0");
     await textButton("Save record");
@@ -78,7 +79,7 @@ export async function verifyPassport({evaluate,waitFor,capture,cdp,origin,size})
   assert.ok(!JSON.stringify(await saved()).includes("Failed save"));await run("Storage.prototype.setItem=window.originalWrite;closeInAppModal()");
   const beforeExample = await saved();
   await textButton("Home");
-  await click('footer a[href="#evaluator"]');await waitFor("!document.querySelector('#evaluator').hidden");await click("#openExample");
+  await evaluate("openExampleVisit()");
   await click(".visit-fields summary");
   await fill("profileName","Kitchen oven");
   await click("#includeHistory");
@@ -100,7 +101,7 @@ export async function verifyPassport({evaluate,waitFor,capture,cdp,origin,size})
   await reload();
   for(let visit=0;visit<2;visit++){
     await textButton("Home");
-    await click('footer a[href="#evaluator"]');await waitFor("!document.querySelector('#evaluator').hidden");await click("#openExample");
+    await evaluate("openExampleVisit()");
     await waitFor("state.activeScreen==='history'");
     assert.equal(await evaluate("document.querySelectorAll('.visit-selection').length"),3);
   }

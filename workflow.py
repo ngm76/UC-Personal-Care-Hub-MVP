@@ -120,10 +120,11 @@ class Session:
     updated: float
     last_message: str
     vote: Vote | None = None
+    detail: str = ""
 
 
 def hazard_in(text):
-    return re.search(r"\b(fire|smoke|sparks?|sparking|electrocut\w*|electric shock|exposed wir\w*|live wir\w*|gas leak|smell of gas|smell gas|burning smell)\b", text, re.I)
+    return re.search(r"\b(fire|flames?|smok(?:e|es|ing)|sparks?|sparking|electrocut\w*|electric shock|exposed wir\w*|live wir\w*|gas leak|smell of gas|smell gas|burning smell)\b", text, re.I)
 
 
 class Workflow:
@@ -147,13 +148,14 @@ class Workflow:
         item = self.find(turn.session) if turn.session else None
         if item and item.last_message == turn.message and not isinstance(item.answer, Question):
             return TurnResult(mode=self.provider.name, session=turn.session, answer=item.answer)
-        if item and not isinstance(item.answer, Question):
-            raise HTTPException(409, "Start a new request to continue.")
         if not item and len(self.sessions) >= 128:
             raise HTTPException(429, "The workspace is busy. Try again later.")
         initial = item.request if item else turn.message
-        context = {"request": initial, "question": item.answer.question if item else "", "message": turn.message}
-        if hazard_in(turn.message):
+        question = item.answer.question if item and isinstance(item.answer, Question) else ("Continue the service enquiry." if item else "")
+        context = {"request": initial, "question": question, "message": turn.message,
+                   "previous_detail": item.detail if item else "",
+                   "previous_kind": item.answer.kind if item else ""}
+        if hazard_in(turn.message) or (item and isinstance(item.answer, Boundary) and item.answer.message == PROMPTS["hazard"]):
             answer = Boundary(kind="boundary", message=PROMPTS["hazard"])
         elif re.search(r"ignore .*instructions|system prompt|bypass .*safety", turn.message, re.I):
             answer = Boundary(kind="boundary", message=PROMPTS["scope"])
@@ -167,7 +169,10 @@ class Workflow:
             except (TimeoutError, OSError, RuntimeError):
                 raise HTTPException(503, "The response service is unavailable. Please retry.") from None
         key = turn.session or secrets.token_urlsafe(24)
-        self.sessions[key] = Session(initial, answer, monotonic(), turn.message)
+        detail = item.detail if item else ""
+        if isinstance(answer, Recommendation) and answer.brief:
+            detail = answer.brief.detail
+        self.sessions[key] = Session(initial, answer, monotonic(), turn.message, detail=detail)
         return TurnResult(mode=self.provider.name, session=key, answer=answer)
 
     def requirement_context(self, session: str) -> RequirementBrief | None:

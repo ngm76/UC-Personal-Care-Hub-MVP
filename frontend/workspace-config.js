@@ -1,5 +1,5 @@
 window.workspace = {
-  mark: "ca", brand: "UC Care Assistant", title: "Find the right service",
+  mark: "ca", brand: "UC AI Service Advisor", title: "Find the right service",
   intro: "Describe the work you have in mind. Check what a listing covers and take a clear requirement summary with you.",
   inputLabel: "What do you need help with?",
   example: "I need a curtain track installed on the ceiling.",

@@ -11,14 +11,16 @@ export async function verifyHub({evaluate,waitFor,capture,cdp,origin,live=false}
   await capture("hub-report","mobile");
   await click("button[onclick='saveWasherReport()']");await waitFor("state.activeScreen==='history'");
   const id=await evaluate("state.selectedApplianceId");
-  await click("button[onclick*='openAddExternalModal']");
+  await click("summary[aria-label='More care actions']");await click("button[onclick*='openAddExternalModal']");
   await fill("extAppliance","Washing machine");await fill("extDate","2026-11-02");
   await fill("extWork","Customer recorded a hose adjustment.");await fill("extProvider","Manufacturer");
   await click("#inAppModalContent button[type='submit']");
   await waitFor("state.appliances[state.selectedApplianceId].records.length===2");
-  await go("care");await click(`button[onclick="editHubPlan('${id}')"]`);
-  await fill("hubReminder","2027-02-15");await fill("hubPlanDate","2027-02-20");await click("#hubPro");
-  await click("#hubPlanForm .primary");await go("home");await waitFor("document.querySelector('#homeSaved').innerText.includes('2027-02-15')");
+  await go("care");await click(`#appRoot button[onclick="navigateTo('history','${id}')"]`);await waitFor("state.activeScreen==='history'");await click(`button[onclick="editHubPlan('${id}')"]`);
+  await fill("hubReminder","2027-02-15");await fill("hubPlanDate","2027-02-20");
+  assert.equal(await evaluate("!!document.querySelector('#hubPro')"),true,"A source-labelled demo professional must remain selectable alongside an external record");
+  await click("#hubPro");
+  await click("#hubPlanForm .primary");await go("home");await waitFor("document.querySelector('#homeUpcoming').innerText.includes('2027-02-15')");
   await capture("hub-home-saved","mobile");
   await go("profile");await click("#profileSettings input[value='Morning']");await capture("hub-profile","mobile");
   await cdp("Page.reload",{});await waitFor("document.readyState==='complete' && document.querySelector('#profileSettings input')?.checked");
@@ -32,6 +34,10 @@ export async function verifyHub({evaluate,waitFor,capture,cdp,origin,live=false}
   async function ask(text,expected,tool){
     const index=await evaluate("window.hubEvidence.length");
     await fill("message",text);await evaluate("document.querySelector('#form').requestSubmit()");
+    if(/recent repair|service history/.test(text)){
+      await waitFor("!![...document.querySelectorAll('#quick button')].find(b=>b.textContent==='Washing machine')");
+      await evaluate("[...document.querySelectorAll('#quick button')].find(b=>b.textContent==='Washing machine').click()");
+    }
     await waitFor(`window.hubEvidence.length>${index} && !busy`);
     const entry=await evaluate(`window.hubEvidence[${index}]`);
     assert.equal(entry.status,200,JSON.stringify(entry));assert.equal(entry.outcome,expected);
@@ -50,9 +56,16 @@ export async function verifyHub({evaluate,waitFor,capture,cdp,origin,live=false}
   const history=await ask("Washing machine service history","Service history","get_service_history");
   assert.equal(history.evidence.length,2);
   assert.match(await evaluate("document.querySelector('#thread').innerText"),/hose adjustment/);
+  if(live){
+    await click("#reset");
+    const ambiguous=await ask("My washing machine is noisy","Clarification needed","clarify");
+    assert.deepEqual(ambiguous.evidence,[]);
+    const clarified=await ask("Only during the spin cycle","Possible service option","get_service_options");
+    assert.deepEqual(clarified.evidence,[]);
+  }
   await go("care");await capture("hub-centre","mobile");
   await click(`button[onclick="editHubPlan('${id}')"]`);await click("#clearHubPlan");
-  await go("home");assert.doesNotMatch(await evaluate("document.querySelector('#homeSaved').innerText"),/2027-02-15/);
+  await go("home");assert.doesNotMatch(await evaluate("document.querySelector('#homeUpcoming').innerText"),/2027-02-15/);
   await go("profile");await evaluate("window.confirm=()=>true");
   await click("#profileSettings button[onclick='resetDemoData()']");
   assert.equal(await evaluate("localStorage.getItem('uc-care-passport-v2')"),null);
