@@ -52,6 +52,21 @@ function familyButton(label,fn){
   const btn=document.createElement("button");btn.type="button";btn.className=/^(Back|Cancel|Leave|Close)/.test(label)?"light":"primary";btn.textContent=label;btn.onclick=fn;return btn;
 }
 function familyParagraph(text){const p=document.createElement("p");p.textContent=text;return p;}
+// Public catalogue navigation uses the verified snapshot URL only, never model text.
+function serviceCatalogueLink(option){
+  if(!option||!option.url)return null;
+  let url;try{url=new URL(option.url);}catch{return null;}
+  if(url.protocol!=="https:"||url.hostname!=="www.urbancompany.com"||url.username||url.password||url.port)return null;
+  const a=document.createElement("a");a.href=url.href;a.target="_blank";a.rel="noopener noreferrer";a.referrerPolicy="no-referrer";
+  a.className="service-catalogue-link";a.textContent="View on Urban Company ↗";a.setAttribute("aria-label","View "+option.title+" on Urban Company (opens in a new tab)");
+  return a;
+}
+function serviceCataloguePanel(option){
+  const panel=document.createElement("div");panel.className="service-catalogue-panel";
+  const link=serviceCatalogueLink(option);
+  if(link)panel.append(link,familyParagraph("Official service page · "+option.city+" reference. Confirm local availability and scope."));
+  return panel;
+}
 function familyGroup(name){
   const body=document.createElement("div");
   familyOptions.filter(x=>x.family===name).forEach(option=>{const button=familyButton(option.title,()=>openFamilyOption(option.id));button.className="hub-row";body.append(button);});
@@ -70,25 +85,53 @@ function preferenceChoices(option,body,selected=[]){
   choices.forEach(value=>{const label=document.createElement("label"),box=document.createElement("input");box.type="checkbox";box.checked=selected.includes(value);box.value=value;label.append(box,document.createTextNode(value));section.append(label);boxes.push(box);});
   body.append(section);return boxes;
 }
+// Reusable draft controls for the existing care-item reminder date. No new storage.
+function careReminderControls(body,initial={},getProfile=()=>null){
+  const panel=document.createElement("section");panel.className="report-panel care-reminder-panel";
+  const toggle=document.createElement("input");toggle.type="checkbox";toggle.className="care-reminder-toggle";toggle.checked=initial.enabled===true;
+  const title=document.createElement("label");title.className="care-reminder-heading";title.append(toggle,document.createTextNode(" Set a care reminder"));
+  const fields=document.createElement("div");fields.className="care-reminder-fields";
+  const note=familyParagraph("Choose your own date to check whether care is needed. These intervals are not medical or technical recommendations. No recurring booking or push notification.");
+  const intervalLabel=document.createElement("label"),interval=document.createElement("select");interval.className="care-reminder-interval";intervalLabel.textContent="Remind me in";
+  for(const [value,label] of [["","Choose an interval"],["3","3 months"],["6","6 months"],["12","12 months"],["custom","Custom date"]]){
+    const o=document.createElement("option");o.value=value;o.textContent=label;interval.append(o);
+  }
+  const dateLabel=document.createElement("label"),date=document.createElement("input");date.type="date";date.className="care-reminder-date";date.min=today();dateLabel.textContent="Reminder date";dateLabel.append(date);intervalLabel.append(interval);
+  const destination=familyParagraph("");destination.className="care-reminder-destination";
+  interval.value=initial.interval||"";date.value=initial.date||"";
+  function sync(){
+    fields.hidden=!toggle.checked;interval.disabled=!toggle.checked;date.disabled=!toggle.checked||interval.value!=="custom";
+    dateLabel.hidden=!interval.value;
+    const p=getProfile();
+    destination.textContent=p?"Linked to "+careName(p)+(p.reminder?" · replaces existing reminder on "+p.reminder+" only if you confirm.":"."):"Choose a care item at booking review, or save this report to a care item to keep the reminder.";
+  }
+  interval.onchange=()=>{date.value=interval.value==="custom"?"":reminderDateAfterMonths(Number(interval.value));sync();};
+  toggle.onchange=sync;fields.append(note,intervalLabel,dateLabel,destination);panel.append(title,fields);body.append(panel);sync();
+  return {sync,draft:()=>({enabled:toggle.checked,interval:interval.value,date:date.value}),read(){
+    if(!toggle.checked)return {enabled:false};
+    if(!interval.value||!futureCareDate(date.value)){showToast("Choose a reminder interval or a valid date today or later.","error");return null;}
+    return {enabled:true,interval:interval.value,date:date.value};
+  }};
+}
 async function openFamilyOption(id,installation=false,context={}){
   const fromPlan=context.profileId&&state.appliances[context.profileId];
   if(context.profileId&&(!fromPlan||(fromPlan.category||categoryOf(fromPlan.name))!==id)){showToast("This care item no longer matches the service.");return;}
   try{if(!familyOptions.length)await loadFamilyOptions();}catch{showToast("Catalogue unavailable. Try again.");return;}
   const option=familyOptions.find(x=>x.id===id);if(!option){showToast("No matching reference option.");return;}
-  const body=document.createElement("div"),source=document.createElement("a");
-  source.href=option.url;source.target="_blank";source.rel="noopener noreferrer";source.textContent="UC listing reference · "+option.city+" · checked "+option.checked;
-  const reference=document.createElement("details"),referenceTitle=document.createElement("summary");referenceTitle.textContent="Service reference and limits";reference.append(referenceTitle,familyParagraph(option.scope_basis),...option.supported_tasks.map(v=>familyParagraph("Supported scope · "+v)),...option.exclusions.map(v=>familyParagraph("Limits · "+v)),source);
-  body.append(familyParagraph(option.scope),reference);
+  const body=document.createElement("div");
+  const reference=document.createElement("details"),referenceTitle=document.createElement("summary");referenceTitle.textContent="Service reference and limits";reference.append(referenceTitle,familyParagraph(option.scope_basis),...option.supported_tasks.map(v=>familyParagraph("Supported scope · "+v)),...option.exclusions.map(v=>familyParagraph("Limits · "+v)),familyParagraph("Official reference checked "+option.checked));
+  body.append(familyParagraph(option.scope),serviceCataloguePanel(option),reference);
   const prefs=preferenceChoices(option,body,context.preferences||[]);
+  const reminder=careReminderControls(body,context.reminder,()=>fromPlan);
   if(fromPlan)body.append(familyParagraph("Care item: "+careName(fromPlan)+(futureCareDate(fromPlan.planDate)?" · tentative date "+fromPlan.planDate:"")));
-  body.append(familyButton("Preview demonstration booking",()=>familyPreview(option,installation,{...context,preferences:prefs.filter(b=>b.checked).map(b=>b.value)})),
+  body.append(familyButton("Preview demonstration booking",()=>{const draft=reminder.read();if(draft)familyPreview(option,installation,{...context,reminder:draft,preferences:prefs.filter(b=>b.checked).map(b=>b.value)});}),
     familyButton("Back to service family",()=>familyGroup(option.family)));
   familyModal(option.title,body,"1 of 4 · Service details");
 }
 function familyPreview(option,installation,context={}){
   const body=document.createElement("div"),label=document.createElement("label"),select=document.createElement("select");
   body.append(familyParagraph(option.title+(installation&&["washer","purifier"].includes(option.id)?" · Installation enquiry":"")),
-    familyParagraph("Demo only · no real appointment or payment."));
+    familyParagraph("Demo only · no real appointment or payment."),serviceCataloguePanel(option));
   label.textContent="Care item (optional)";const none=document.createElement("option");none.value="";none.textContent="No saved care item";select.append(none);
   compatibleProfiles(option.id).forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=careName(p);select.append(o);});
   select.value=context.profileId||"";label.append(select);body.append(label);
@@ -112,12 +155,18 @@ function familyPreview(option,installation,context={}){
   body.append(summary);
   const prefs=preferenceChoices(option,edit,selectedPrefs);
   if(prefs.length){body.append(edit);prefs.forEach(box=>box.addEventListener("change",()=>{const values=prefs.filter(b=>b.checked).map(b=>b.value);summary.textContent=values.length?"Preferences: "+values.join(", "):"No preferences selected";}));}
+  const reminder=careReminderControls(body,context.reminder,()=>state.appliances[select.value]);
+  select.addEventListener("change",reminder.sync);
   body.append(familyButton("Confirm demonstration",()=>{
       const p=compatibleProfiles(option.id).find(p=>p.id===select.value);
+      const draft=reminder.read();if(!draft)return;
       const requested=proBox?.checked&&p?.records.some(r=>r.details?.reference===p.preferredPro)?p.preferredPro:"";
-      familyBooking={id:crypto.randomUUID(),option,installation,stage:"confirmed",profileId:p?.id||"",preferences:prefs.filter(b=>b.checked&&applicablePreferences(option).includes(b.value)).map(b=>b.value),preferredPro:requested,planDate:futureCareDate(p?.planDate)?p.planDate:""};
+      // Commit only on explicit confirmation with an existing compatible care item.
+      if(draft.enabled&&p&&!commit(data=>setCareReminder(data,p.id,draft.date)))return;
+      if(draft.enabled&&p){render();renderHubOverview();}
+      familyBooking={id:crypto.randomUUID(),option,installation,stage:"confirmed",profileId:p?.id||"",preferences:prefs.filter(b=>b.checked&&applicablePreferences(option).includes(b.value)).map(b=>b.value),preferredPro:requested,planDate:futureCareDate(p?.planDate)?p.planDate:"",reminder:draft,reminderSaved:!!(draft.enabled&&p)};
       familyConfirmed();
-    }),familyButton("Back to service details",()=>openFamilyOption(option.id,installation,{profileId:select.value,preferences:prefs.filter(b=>b.checked).map(b=>b.value),preferredPro:proBox?.checked?state.appliances[select.value]?.preferredPro:""})));
+    }),familyButton("Back to service details",()=>{const draft=reminder.draft();openFamilyOption(option.id,installation,{profileId:select.value,preferences:prefs.filter(b=>b.checked).map(b=>b.value),preferredPro:proBox?.checked?state.appliances[select.value]?.preferredPro:"",reminder:draft});}));
   familyModal("Demonstration booking",body,"2 of 4 · Review booking");
 }
 function familyConfirmed(){
@@ -125,6 +174,7 @@ function familyConfirmed(){
   const body=document.createElement("div");
   body.append(familyParagraph(booking.option.title),
     familyParagraph("No service has been reserved."),
+    ...(booking.reminder?.enabled?[familyParagraph("Personal reminder · "+booking.reminder.date+(booking.reminderSaved?" (saved on this device; no notification)":" (not saved yet; save report to a care item)"))]:[]),
     ...(booking.planDate?[familyParagraph("Tentative date · "+booking.planDate+" (not reserved)")]:[]),
     ...(booking.preferredPro?[familyParagraph("Requested professional · previous professional (not allocated)")]:[]),
     ...(booking.preferences?.length?[familyParagraph("Applied preferences · "+booking.preferences.join(", ")+" (local demo only)")]:[]),
@@ -257,7 +307,7 @@ function familyReport(booking){
   next.append(familyParagraph("Follow-up guidance"),familyParagraph(visit.guidance));
   if(visit.warranty==="Not documented."&&option.kind!=="personal")panel.append(familyParagraph("Warranty terms were not documented."));
   panel.append(familyParagraph("No scheduled maintenance interval documented."));body.append(next,panel);
-  if(saved){body.append(familyButton("View saved history",()=>navigateTo("history",saved.id)));}
+  if(saved){body.append(familyButton("View saved history",()=>navigateTo("history",saved.id)));body.append(familyButton("Set or edit care reminder",()=>{navigateTo("history",saved.id);editHubPlan(saved.id);}));}
   else {
     const label=document.createElement("label"),select=document.createElement("select");
     label.textContent="Save to a care item (optional) ";
@@ -273,9 +323,12 @@ function familyReport(booking){
     while(Object.values(state.appliances).some(p=>p.name.toLowerCase()===name.toLowerCase()||careName(p).toLowerCase()===name.toLowerCase()))name=base+" "+n++;
     nameInput.value=name;nameLabel.append(nameInput);body.append(nameLabel);
     const updateName=()=>{nameLabel.hidden=!!select.value;};select.addEventListener("change",updateName);updateName();
+    const reminder=careReminderControls(body,booking.reminderSaved?{}:booking.reminder,()=>state.appliances[select.value]);
+    select.addEventListener("change",reminder.sync);
     body.append(familyParagraph("Saved on this browser only."));
     body.append(familyButton("Confirm and save report",()=>{
       let profileId;
+      const draft=reminder.read();if(!draft)return;
       const newName=nameInput.value.trim();
       if(!select.value&&(!newName||Object.values(state.appliances).some(p=>p.name.toLowerCase()===newName.toLowerCase()||careName(p).toLowerCase()===newName.toLowerCase()))){showToast("Choose a distinct care item name.","error");return;}
       if(commit(data=>{
@@ -284,8 +337,9 @@ function familyReport(booking){
         let p=data.appliances[select.value];
         if(select.value && (!p||(p.category||categoryOf(p.name))!==option.id))throw Error("Invalid subject");
         if(!p){const id=crypto.randomUUID();p={id,name:newName,category:option.id,kind:option.kind,records:[]};data.appliances[id]=p;}
+        if(draft.enabled)setCareReminder(data,p.id,draft.date);
         profileId=p.id;p.records.push({id:booking.id,date:booking.date,source:"Simulated report",workPerformed:work,partsRecorded:visit.materials,warrantyFlag:visit.warranty,notes:"Fictional visit. No scheduled interval documented.",details:{category:option.title,reference:"Demo professional "+booking.id.slice(0,8),guidance:visit.guidance,fields},catalogueId:option.id});
-      })){showToast("Demo report saved.");navigateTo("history",profileId);}
+      })){showToast(draft.enabled?"Demo report and personal reminder saved.":"Demo report saved.");renderHubOverview();navigateTo("history",profileId);}
     }),familyButton("Leave without saving",()=>closeInAppModal()));
   }
   familyModal(option.title+" · digital report",body,"Report ready · optional save");

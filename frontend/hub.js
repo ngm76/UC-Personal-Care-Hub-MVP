@@ -69,6 +69,19 @@ function futureCareDate(value,asOf=today()){
   const d=new Date(value+"T00:00:00Z");
   return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value;
 }
+// Calendar-month choices are personal dates, never a maintenance prescription.
+function reminderDateAfterMonths(months,base=today()){
+  if(![3,6,12].includes(months)||!futureCareDate(base,base))return "";
+  const d=new Date(base+"T00:00:00Z"),day=d.getUTCDate();
+  d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+months);
+  const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();
+  d.setUTCDate(Math.min(day,last));return d.toISOString().slice(0,10);
+}
+function setCareReminder(data,id,date){
+  const p=data.appliances[id];
+  if(!p||date&&!futureCareDate(date))throw Error("Invalid care reminder");
+  p.reminder=date||"";
+}
 function upcomingDates(p,asOf=today()){return [p.reminder,p.planDate].filter(v=>futureCareDate(v,asOf)).sort();}
 function upcomingProfiles(profiles){return profiles.filter(p=>upcomingDates(p).length).sort((a,b)=>upcomingDates(a)[0].localeCompare(upcomingDates(b)[0]));}
 function careKind(p){return p.kind||familyOptions.find(o=>o.id===(p.category||categoryOf(p.name)))?.kind||"asset";}
@@ -125,16 +138,20 @@ function editAppliance(id=null){
 function editHubPlan(id){
   const p=state.appliances[id];if(!p)return;
   const pro=(p.records.find(r=>r.details?.reference && r.details.reference===p.preferredPro)||p.records.find(r=>r.details?.reference))?.details?.reference;
-  openInAppModal('<form id="hubPlanForm" class="hub-report"><h2>Plan care</h2><p class="dialog-subtitle">'+escapeHtml(careName(p))+'</p><p>Choose your own dates. No appointment or notification is created.</p><label>Reminder date<input type="date" id="hubReminder" min="'+today()+'" value="'+escapeHtml(p.reminder||"")+'"></label><label>Tentative service date<input type="date" id="hubPlanDate" min="'+today()+'" value="'+escapeHtml(p.planDate||"")+'"></label>'+
+  openInAppModal('<form id="hubPlanForm" class="hub-report"><h2>Plan care</h2><p class="dialog-subtitle">'+escapeHtml(careName(p))+'</p><p>Choose your own dates. No appointment or notification is created.</p><label>Personal reminder date<input type="date" id="hubReminder" min="'+today()+'" value="'+escapeHtml(p.reminder||"")+'"></label><label>Tentative service date<input type="date" id="hubPlanDate" min="'+today()+'" value="'+escapeHtml(p.planDate||"")+'"></label>'+
     (pro?'<label><input type="checkbox" id="hubPro" '+(p.preferredPro?'checked':'')+'> Prefer previous professional for a future visit</label>':'')+
-    '<div class="dialog-actions"><button class="primary">Save plan</button><button type="button" class="danger" id="clearHubPlan">Clear plan</button></div></form>');
+    '<div class="dialog-actions"><button class="primary">Save plan</button><button type="button" class="danger" id="clearHubPlan">Clear plan</button></div>'+ (p.reminder?'<button type="button" class="light" id="deleteHubReminder">Delete reminder only</button>':'') +'</form>');
   function save(clear){
     if(!clear && [$id("hubReminder").value,$id("hubPlanDate").value].some(v=>v&&!futureCareDate(v))){showToast("Choose today or a future date.","error");return;}
-    if(!commit(data=>{const dest=data.appliances[id];dest.reminder=clear?"":$id("hubReminder").value;
+    if(!commit(data=>{const dest=data.appliances[id];setCareReminder(data,id,clear?"":$id("hubReminder").value);
       dest.planDate=clear?"":$id("hubPlanDate").value;if(!clear)dest.preferredPro=$id("hubPro")?.checked?pro:"";}))return;
     closeInAppModal();render();renderHubOverview();showToast(clear?"Plan cleared.":"Plan saved on this device.","success");
   }
   $id("hubPlanForm").onsubmit=e=>{e.preventDefault();save(false);};$id("clearHubPlan").onclick=()=>save(true);
+  if($id("deleteHubReminder"))$id("deleteHubReminder").onclick=()=>{
+    if(!confirm("Delete this personal reminder? Your tentative service plan will remain."))return;
+    if(commit(data=>setCareReminder(data,id,""))){closeInAppModal();render();renderHubOverview();showToast("Reminder deleted.","success");}
+  };
 }
 function renderHubOverview(){
   const profiles=Object.values(state.appliances);
@@ -412,7 +429,7 @@ function renderAdvisorReply(text,a,request,records){
     if(a.outcome==="Possible service option"){
       const preview=node("button","View service");preview.className="primary";
       const option=familyOptions.find(o=>o.id===a.service_id&&o.id===request.category);
-      if(option){preview.onclick=()=>openFamilyOption(option.id,request.signals.includes("installation"));card.append(preview);}
+      if(option){preview.onclick=()=>openFamilyOption(option.id,request.signals.includes("installation"));card.append(preview,serviceCataloguePanel(option));}
     }
     appendCatalogueReference(card,text,a);
     card.append(brief);
