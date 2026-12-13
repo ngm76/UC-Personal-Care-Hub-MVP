@@ -94,7 +94,11 @@ try {
     }
   }
   await waitFor("document.readyState==='complete' && document.querySelectorAll('.service').length===3");
-  if(process.env.HUB_VERIFY_DISCOVERY==="1"){
+  if(process.env.HUB_VERIFY_CARE_CONNECTIONS==="1"){
+    if(liveCheck)throw Error("Care connection verification is offline only");
+    await verifyCareConnections({evaluate,waitFor,capture,cdp,origin});
+    await cdp("Browser.close",{}).catch(()=>{});socket.close();
+  }else if(process.env.HUB_VERIFY_DISCOVERY==="1"){
     await verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live:liveCheck});
     await cdp("Browser.close",{}).catch(()=>{});socket.close();
   }else{

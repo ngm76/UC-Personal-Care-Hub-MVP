@@ -24,7 +24,7 @@ function openWasherReport(){location.hash="care/washer-report";}
 function reportDetails(r){
   return '<dl class="report-spec">'+Object.entries({"Category":r.details.category,"Reported issue":r.details.issue,
     "Professional finding":r.details.finding,"Reason for replacement":r.details.reason,"Professional reference":r.details.reference,
-    "Care guidance":r.details.guidance,...(r.details.fields||{})}).filter(([k,v])=>v).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+escapeHtml(v)+'</dd></div>').join("")+'</dl>';
+    "Care guidance":r.details.guidance,...(r.details.fields||{})}).filter(([k,v])=>v).map(([k,v])=>'<div><dt>'+escapeHtml(k)+'</dt><dd>'+escapeHtml(v)+'</dd></div>').join("")+'</dl>';
 }
 function washerReportView(){
   const saved=Object.values(state.appliances).find(p=>p.records.some(v=>v.id===washerVisit.id));
@@ -174,12 +174,11 @@ async function sendHubTurn(text){
     source:r.source==="External customer record"?"external":r.source==="Customer-edited report"?"edited":"demo",
     guidance:r.details?.guidance?.startsWith("Monitor")?"monitor":"unknown"}));
   // Preferences are resolved on-device, never included in a continuity request.
-  const pref=undefined;
   busy=true;const generation=hubVersion;
   pending=null;$id("retry").hidden=true;$id("status").textContent="Checking your care context…";$id("send").disabled=true;
   try{
     const resp=await fetch((window.API_ORIGIN||"")+"/api/continuity",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({...request,visits,preference:({"Morning":"morning","Afternoon":"afternoon","Explain options first":"explain options","Fragrance-free products":"fragrance-free"})[pref]||"unspecified"}),signal:AbortSignal.timeout(21000)});
+      body:JSON.stringify({...request,visits,preference:"unspecified"}),signal:AbortSignal.timeout(21000)});
     if(!resp.ok)throw Error(resp.status===429?"The assistant is at its usage limit. Please try later.":"The assistant could not complete that request. Try again.");
     const a=await resp.json();if(generation!==hubVersion)return;
     hubConversation={...request,ids,profile:active?.id,skipHistory:omitHistory,waiting:a.choices.length>0};

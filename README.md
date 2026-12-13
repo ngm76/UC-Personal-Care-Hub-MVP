@@ -56,3 +56,7 @@ Offline node verify.mjs now captures the integrated visual journey at widths 360
 For final local review: keep HUB_LIVE_ENABLED, HUB_VERIFY_LIVE, HUB_VERIFY_DISCOVERY and HUB_DISCOVERY_RESUME at 0. Set CARE_SCREENSHOTS to a new folder (e.g. verification-screenshots/ui-final), run the full Python and browser suites, then review the visual-*.png captures. The four-width sweep captures the fourteen requested surfaces, plus edit, export and confirmed demo states. Browser-native confirmation prompts are functional checks rather than PNG captures. No actual device or independent customer usability is claimed by this automation.
 
 The final visual pass also adds labelled external record fields, conditionally hides appliance-only component controls for other care types, and captures the bottom of the external form, history assistant action and populated Home. Existing optional field data and provider scope remain unchanged.
+
+## Final functional connections
+
+For a separate offline run, set HUB_VERIFY_CARE_CONNECTIONS=1, HUB_LIVE_ENABLED=0, HUB_VERIFY_LIVE=0, then run node verify.mjs. Reset HUB_VERIFY_CARE_CONNECTIONS=0 for the full suite. The same integrated fixture is included in full offline verification. It exercises a shelf service recommendation, booking, fictional report, voluntary save and care guidance, customer dates, optional preferences, preferred professional, same-item repeat demo, explicit history and unconfirmed recovery, clear plan and category isolation. No live model calls, production metric events or real bookings are created.

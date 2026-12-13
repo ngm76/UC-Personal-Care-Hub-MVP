@@ -115,7 +115,7 @@ def decide(d, plan, records, as_of):
     ids = [r.id for r in records]
     if tool == "check_warranty_conditions":
         if d.category not in ("washer", "purifier"):
-            return "Coverage unknown", "Review the selected record's documented work and terms below. A matching category or date alone cannot establish coverage; ask the original provider to assess the specific work before arranging another paid visit.", ids, []
+            return "Coverage unknown", ("Review the selected record's documented work and terms below. A matching category or date alone cannot establish coverage; ask the original provider to assess the specific work before arranging another paid visit." if ids else "No matching saved visit was selected. Check the original provider's documented work and terms before arranging another paid visit."), ids, []
         documented = [r for r in records if r.date and r.expires and r.date <= r.expires and r.date <= as_of]
         matching = [r for r in documented if r.covered != "unknown" and r.covered == d.component]
         active = [r for r in matching if as_of <= r.expires]
