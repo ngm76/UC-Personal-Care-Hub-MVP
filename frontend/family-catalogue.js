@@ -246,7 +246,7 @@ function familyReport(booking){
   const panel=document.createElement("section");panel.className="report-panel";panel.append(familyParagraph("Service details"),details);body.append(panel);
   const next=document.createElement("section");next.className="report-panel";
   next.append(familyParagraph("Recorded follow-up guidance (fictional)"),familyParagraph(visit.guidance),familyParagraph("No scheduled maintenance interval documented. Choose a personal reminder only if useful."));
-  next.append(familyParagraph("Recorded warranty terms · "+visit.warranty));
+  if(option.kind!=="personal"||visit.warranty!=="Not documented.")next.append(familyParagraph("Recorded warranty terms · "+visit.warranty));
   next.append(familyParagraph("No actual UC transaction or retention event."));body.append(next);
   if(saved){body.append(familyButton("View saved history",()=>navigateTo("history",saved.id)));}
   else {

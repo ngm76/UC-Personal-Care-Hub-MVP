@@ -4,6 +4,7 @@ import {verifyLiveFamilies} from "./verify-live-families.mjs";
 import {verifyDiscovery} from "./verify-discovery.mjs";
 import {verifyPassport} from "./verify-passport.mjs";
 import {verifyVisualJourney} from "./verify-visual.mjs";
+import {verifyCareConnections} from "./verify-care-connections.mjs";
 // Run with the project virtual environment active. Edge is used only for UI verification.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -173,6 +174,7 @@ try {
   console.log("PASS responsive three-screen navigation, category entry, contextual chips, retry, evidence card, copy payload, feedback, reset");
   await verifyFamilies({evaluate,waitFor,capture,cdp,origin});
   await verifyVisualJourney({evaluate,waitFor,capture,cdp,origin});
+  await verifyCareConnections({evaluate,waitFor,capture,cdp,origin});
   await cdp("Emulation.setDeviceMetricsOverride",{width:360,height:740,deviceScaleFactor:1,mobile:true});
   await cdp("Page.navigate",{url:origin + "/check.html"});
   for(let i=0;i<100;i++) {

@@ -54,7 +54,8 @@ function openPlannedService(id){
   openFamilyOption(category,false,{profileId:id});
 }
 function documentedGuidance(p){
-  const record=p.records.find(r=>r.details?.guidance&&!/^(no documented interval|not documented)/i.test(r.details.guidance));
+  const record=p.records[0];
+  if(!record?.details?.guidance||/^(no documented interval|not documented)/i.test(record.details.guidance))return "";
   if(!record)return "";
   return '<article class="care-item"><b>'+escapeHtml(p.name)+'</b><p class="small">'+escapeHtml(record.date||"Date unknown")+' · '+escapeHtml(record.source)+'</p><p>'+escapeHtml(record.details.guidance)+'</p><div class="care-item-actions"><button class="light" onclick="editHubPlan(\''+p.id+'\')">Set reminder</button><button class="light" onclick="navigateTo(\'history\',\''+p.id+'\')">View report</button></div>'+(familyCategorySupported(p.category||categoryOf(p.name))?'<button class="light" onclick="openPlannedService(\''+p.id+'\')">Explore service if needed</button>':'')+'</article>';
 }
@@ -172,7 +173,8 @@ async function sendHubTurn(text){
     covered:["bearing","filter","pump","motor"].includes(r.covered)?r.covered:"unknown",
     source:r.source==="External customer record"?"external":r.source==="Customer-edited report"?"edited":"demo",
     guidance:r.details?.guidance?.startsWith("Monitor")?"monitor":"unknown"}));
-  const pref=request.signals.includes("preferences")?state.personalCarePreferences.find(v=>["Morning","Afternoon","Explain options first"].includes(v)||(["women_grooming","women_spa","men_grooming","men_massage"].includes(request.category)&&v==="Fragrance-free products")):undefined;
+  // Preferences are resolved on-device, never included in a continuity request.
+  const pref=undefined;
   busy=true;const generation=hubVersion;
   pending=null;$id("retry").hidden=true;$id("status").textContent="Checking your care context…";$id("send").disabled=true;
   try{
@@ -188,7 +190,8 @@ async function sendHubTurn(text){
       const [title,...scope]=a.message.split(" · ");
       const heading=node("h4",title);heading.className="recommendation-title";card.append(heading);
       if(scope.length)card.append(node("p",scope.join(" · ")));
-    }else card.append(node("p",a.message));
+    }else if(a.tool==="get_customer_preferences"){card.append(node("p","Review your saved choices below. Apply them only if useful for this service."));}
+    else card.append(node("p",a.message));
     const supporting=records.filter(r=>a.evidence.includes(r.id));
     supporting.forEach(r=>{
       card.append(node("p",r.date+" · "+r.source+" · "+r.workPerformed));

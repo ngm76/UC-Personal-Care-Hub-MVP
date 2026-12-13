@@ -39,3 +39,35 @@ Applies together with the centrally reviewed PRD v1.0; no change to its product 
 ## Final customer experience correction — implementation pending execution review
 
 Central review accepted live Evaluations A and B (12 live calls + 1 deterministic safety case, see P04-evidence.md) and identified a tap-leak routing failure plus Home, My Care and external-record usability gaps. The development correction adds broader tap/drain and subtype matching, specific scope questions, grouped care items, real saved report and plan summaries, local-only external-note drafting, and a full AI-to-booking-to-report-to-history regression. All added/changed paths require execution and mobile walkthrough confirmation. No new catalogue entries, model provider, production integration or retention result was added. F02–F05 and F08–F18 are affected; the original limitations on catalogue completeness, warranty eligibility, maintenance schedules, preference reuse, session-only simulated bookings, measurement and production integrations remain. Final central acceptance remains pending.
+
+
+## Final functional connections — committed, execution pending
+
+Original F01–F20 acceptance criteria retained. The new local flows do not add provider fields, production actions or automatic demand generation. Report fixtures are expressly fictional, not UC coverage policy.
+
+| ID | Latest reconciliation |
+|---|---|
+| F01 | Four destinations, discovery-first Home and saved care summaries; previous browser suite passed, latest overlay and functional changes require rerun. |
+| F02 | Six families / 15 reference options; prior 20/20 discovery suite, source scope remains bounded. |
+| F03 | Enumerated local intent and multi-turn context; prior labelled synthetic cases passed, not general semantic accuracy. |
+| F04 | Problem-specific clarification, unsupported and safety boundaries; prior synthetic cases passed. |
+| F05 | Bounded recommendation, source/scope and brief; city availability and exhaustive SKU matching unverified. |
+| F06 | Simulation preview, explicit optional preferences and selected item; new connections untested. |
+| F07 | Session-only simulated completion notice, no production inbox. |
+| F08 | Fictional representative work, observations, materials, guidance and explicitly illustrative terms; all 15 fixtures; latest rendering pending. |
+| F09 | Optional save and duplicate prevention; same-item preselection on return, explicit save confirmation; verify again. |
+| F10 | Grouped subject and category history; no exhaustive search. |
+| F11 | Customer-reported local external draft; unknown fields optional, provenance preserved. |
+| F12 | Existing washer/purifier component and date gates unchanged; non-appliance terms shown only from selected evidence, coverage remains unconfirmed; no automatic entitlement. |
+| F13 | Consent, same-item and cross-category isolation; previous browser and live tests passed, latest regression pending. |
+| F14 | Compatible preferences visible during discovery and preview; opt-in per visit, none passed to model; verify decline and isolation. |
+| F15 | Explicit request for a recorded alias in compatible preview; not allocation; clear plan preserves professional preference, removal via checkbox. |
+| F16 | Latest report guidance in My Care, customer dates only, optional plan-to-service path; no automatic booking or notifications. |
+| F17 | Edit/delete/reset/export and stale advice invalidation; edit of work/materials invalidates older structured guidance and coverage; latest regression pending. |
+| F18 | Existing hazard bypass, whitelist, schema and retry remain; no new provider route. |
+| F19 | Existing task observation framework and labelled tests; latest integration fixture added. Canonical production event integration remains unverified. |
+| F20 | Deferred: real bookings, payment, push, allocation, professional reporting, voice/photo. |
+
+### Measurement mapping (reuse existing PA-P03 / PA-P04–P06 framework)
+
+Use consented synthetic task observations and existing customer testing rubric, not a new telemetry pipeline. Observe: recommendation reviewed and appropriate scope selected (service-selection success); demo preview confirmed/cancelled (task success, not conversion or real booking); report reviewed/saved (usefulness and recall); guidance viewed and voluntary plan saved/edited/cleared (genuine-need recognition, no imposed date); compatible preference or professional applied/declined (choice and task success); selected history retrieved with relevant evidence and no unrelated records (grounded response and privacy guardrail); recovery route with no sales CTA (appropriate no-booking). Record task attempts, independent completion, assistance, usefulness, confidence and labelled AI outcomes using existing observation sheets. No customer results recorded. RET-90-CORE v0.3 remains future eligible independent real core-service completions within 90 days; exclude simulated bookings, corrective and warranty visits. Exact PA-P03 event-ID integration is not certified.

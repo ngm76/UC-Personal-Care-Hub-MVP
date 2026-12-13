@@ -171,7 +171,14 @@ function editRecord(profileId,id){
   openInAppModal(`<form id="recordForm" class="p-4 space-y-3"><h3 class="font-bold">Edit saved record</h3>${fields.map(([key,label])=>`<label class="block text-xs">${label}<input class="w-full border rounded-lg p-2" id="field-${key}" type="${["date","expires"].includes(key)?"date":"text"}" maxlength="1200" ${(key==="workPerformed")?"required":""} value="${escapeHtml(r[key]||"")}"></label>`).join("")}<div class="dialog-actions"><button class="primary">Save changes</button><button class="light" type="button" onclick="closeInAppModal()">Cancel</button></div></form>`);
   $id("recordForm").onsubmit=e=>{e.preventDefault();if(commit(data=>{
     const dest=data.appliances[profileId].records.find(v=>v.id===id);
+    const oldWork=dest.workPerformed,oldParts=dest.partsRecorded;
     for(const [k] of fields)dest[k]=$id("field-"+k).value.trim();
+    // Edited work/materials can invalidate a fictional observation or guidance.
+    if(dest.details&&(oldWork!==dest.workPerformed||oldParts!==dest.partsRecorded)){
+      dest.details={category:dest.details.category,reference:dest.details.reference,guidance:"Not documented after customer edit."};
+      dest.covered="unknown";dest.expires="";
+      dest.warrantyFlag="Coverage unconfirmed after work/materials edit; review original terms.";
+    }
     if(!["bearing","filter","pump","motor"].includes(dest.covered))dest.covered="unknown";
     if(dest.expires && (!dest.date || dest.expires<dest.date))throw Error("Invalid expiry");
     if(!dest.workPerformed)throw Error("Empty work");
