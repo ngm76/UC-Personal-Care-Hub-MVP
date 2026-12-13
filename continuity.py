@@ -148,7 +148,7 @@ def decide(d, plan, records, as_of):
     if d.category == "unknown":
         return "Clarification needed", "Which service do you need? Choose one family or describe a specific task.", [], ["Washing machine", "Water purifier", "AC repair", "Home deep cleaning", "Threading", "Haircut for men", "Electrician consultation", "Home painting consultation"]
     if d.category == "electrician":
-        return "Clarification needed", "Is the issue with a switch, socket or fan? Describe the fixture and what has changed. If there are sparks or smoke, stop using it and seek qualified help.", [], ["Switchboard repair", "Ceiling fan repair"]
+        return "Clarification needed", "Do you need a fan installed, or is an existing fan, switch or socket faulty? The supported option is an electrician consultation; installation and repairs are not guaranteed. If there are sparks or smoke, stop using it and seek qualified help.", [], ["Fan installation", "Fan making noise", "Switchboard repair", "Electrician consultation"]
     if d.category == "plumber":
         return "Clarification needed", "Is the tap or pipe leaking, is a drain blocked, or is there another plumbing problem? The reference option is a plumber consultation, not a guaranteed repair.", [], ["Leaking tap", "Blocked drain", "Plumber consultation"]
     if d.category == "pest" and "scope_unknown" in d.signals:

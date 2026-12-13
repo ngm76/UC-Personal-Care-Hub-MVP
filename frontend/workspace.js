@@ -68,7 +68,7 @@ function reset() {
   $("#answer").hidden=true; $("#feedback").hidden=false; $("#retry").hidden=true;
   $("#brief").close(); $("#copyStatus").textContent=""; $("#form").hidden=false; $("#summary").value=""; message.value="";
   $("#thread").replaceChildren(); choices([]);
-  bubble("Service Advisor","What care service do you need? Browse home services, personal care or improvement, or describe a specific task.");
+  bubble("Care assistant","How can I help with your home or personal care today?");
 }
 reset();
 function start(text,submit) {

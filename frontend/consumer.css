@@ -63,3 +63,17 @@ summary{min-height:44px;align-content:center}.care-ui details{max-width:100%}.ca
 /* A closed sheet must not paint or intercept pointer input. */
 #inAppModalBackdrop:not(.hidden){display:flex;}
 #inAppModalBackdrop.hidden{display:none!important;pointer-events:none;}
+
+/* Consistent final consumer typography and controls; keep Home layout. */
+:root{--care-font:Inter,"Segoe UI",system-ui,-apple-system,sans-serif}
+body,body h1,body h2,body h3,body h4,body button,body input,body select,body textarea,body .font-display,body .care-ui,body .care-ui .font-display{font-family:var(--care-font)!important}
+.academic{white-space:nowrap;max-width:none;border:1px solid var(--line);border-radius:999px;padding:5px 8px;color:var(--muted);font-size:10px;line-height:1.2}
+#form{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:end;padding:7px 8px 7px 12px;gap:8px}
+#form textarea#message{width:100%;min-width:0;min-height:44px;max-height:132px;resize:none;overflow:auto;border:0;padding:10px 0;line-height:24px;box-shadow:none;background:transparent}
+#form textarea#message:focus-visible{outline-offset:0}#form #send{height:44px;width:44px;margin:0;align-self:end}
+textarea{resize:none}#ask .screen-heading h1{font-size:25px}.answer-mode{font-size:11px;color:var(--muted)}.answer-outcome{font-size:12px!important;color:var(--muted)!important;font-weight:500}
+.hub-answer .secondary-brief{border:0;background:transparent;color:var(--purple);text-decoration:underline;font-size:13px;margin-top:3px}
+.care-card-heading{display:flex;align-items:flex-start;gap:10px}.care-card-heading>div{min-width:0;flex:1}.care-card-heading b{display:block;font-size:16px}.care-card-heading small{display:block;color:var(--muted);line-height:1.5;margin-top:2px}
+.upcoming-card,.followup-card{display:grid;gap:10px}.upcoming-card .care-item-actions{margin-top:0}.upcoming-card .care-item-actions .primary{flex-basis:100%}.followup-card>p{font-size:14px;line-height:1.5}.followup-card details summary{font-size:13px;color:var(--purple)}
+.journey-progress{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:12px 0 5px}.journey-progress span{height:4px;border-radius:4px;background:var(--line)}.journey-progress span.done{background:var(--purple)}.family-sheet .journey-step{background:transparent!important;padding:0!important;font-size:12px!important;margin:0 0 8px!important}.family-sheet .report-panel{padding:12px}.family-sheet details summary{font-weight:600;color:var(--purple)}.family-sheet #familyBody>div{gap:12px}
+#inAppModalContent .sheet-close{position:sticky;top:10px;float:right;margin:10px 12px 0 0}#inAppModalContent .sheet-close+article,#inAppModalContent .sheet-close+form{clear:none;padding-top:16px}#inAppModalContent .hub-report h2{padding-right:46px;min-height:44px}#inAppModalContent .hub-report{padding:18px}#inAppModalContent .dialog-actions:has(#clearHubPlan){grid-template-columns:1fr}#inAppModalContent label[hidden]{display:none!important}#inAppModalBackdrop.hidden{display:none!important;pointer-events:none}
