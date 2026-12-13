@@ -24,6 +24,7 @@ export async function verifyVisualJourney({evaluate,waitFor,capture,cdp,origin})
       await capture("visual-"+name,width,selector);
       assert.equal(await evaluate("document.querySelector('.academic').textContent"),"Concept Preview");
       assert.equal(await evaluate("!!document.querySelector('footer a[href=\"#evaluator\"]')"),false);
+      assert.equal(await evaluate("!!document.querySelector(\'#evaluator\')"),false);
       assert.equal(await evaluate("!!document.querySelector(\'#profileSettings a[href=\"#evaluator\"]\')"),false);
       if(name==="04-ask-ai"||name==="05-recommendation"){
         assert.ok(await evaluate("(()=>{const t=document.querySelector('#message'),s=document.querySelector('#send'),a=t.getBoundingClientRect(),b=s.getBoundingClientRect();return getComputedStyle(t).resize==='none'&&Math.abs(a.bottom-b.bottom)<2&&b.width>=43.5&&a.right<=b.left;})()"),"Composer alignment "+width);

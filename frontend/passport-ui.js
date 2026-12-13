@@ -88,25 +88,6 @@
       if (e.target.id === 'inAppModalBackdrop') closeInAppModal();
     });
 
-    function toggleEvaluatorNav() {
-      const nav = document.getElementById('evaluatorNavPills');
-      const chev = document.getElementById('evalNavChevron');
-      nav.classList.toggle('hidden');
-      nav.classList.toggle('flex');
-      chev.classList.toggle('rotate-180');
-    }
-
-    function updateEvaluatorPills() {
-      document.querySelectorAll('.eval-pill').forEach(btn => {
-        const target = btn.getAttribute('data-jump');
-        if (target === state.activeScreen) {
-          btn.className = 'eval-pill px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#111111] text-white transition-colors';
-        } else {
-          btn.className = 'eval-pill px-2.5 py-1.5 rounded-lg text-xs font-medium bg-gray-100 text-[#59606B] hover:bg-gray-200 transition-colors';
-        }
-      });
-    }
-
     // -----------------------------------------------------------------------
     // 4. SCREEN 1: COMPLETED SERVICE REPORT
     // -----------------------------------------------------------------------
@@ -430,7 +411,7 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
     // Service Brief Modal (Screen 4)
     function render() {
       const root = document.getElementById('appRoot');
-      $id("storageNotice").textContent=storageProblem;updateEvaluatorPills();
+      $id("storageNotice").textContent=storageProblem;
       if(state.activeScreen==='personal'){root.innerHTML=renderPersonalCare();}
       else if (state.activeScreen === 'report') {
         root.innerHTML = renderScreenReport();

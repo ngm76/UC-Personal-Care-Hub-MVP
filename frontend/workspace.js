@@ -29,8 +29,8 @@ let session=null, busy=false, pending=null;
 const message=$("#message"), statusLine=$("#status");
 function route() {
   const [section, detail, profileId]=location.hash.slice(1).split("/");
-  const name=["ask","care","profile","evaluator"].includes(section)?section:"home";
-  $("#openExample").textContent=Object.values(state.appliances).some(p=>p.records.some(r=>r.id===exampleVisitId))?"View saved timeline":"Review service report";
+  const name=["ask","care","profile"].includes(section)?section:"home";
+  if(section==="evaluator")history.replaceState(null,"",location.pathname+location.search+"#home");
   closeInAppModal();
   if(name==="care"){
     state.activeScreen=["report","personal","washer-report"].includes(detail)?detail:"centre";
@@ -45,7 +45,7 @@ function route() {
     if (el.hash === "#"+name) el.setAttribute("aria-current","page"); else el.removeAttribute("aria-current");
   });
   renderHubOverview();
-  document.title = ({ask:"Ask AI",care:"My Care",home:"Home",evaluator:"Project information",profile:"Profile"})[name]+" · UC Personal Care Hub";
+  document.title = ({ask:"Ask AI",care:"My Care",home:"Home",profile:"Profile"})[name]+" · UC Personal Care Hub";
   window.scrollTo(0,0);
 }
 window.addEventListener("hashchange",route); route();
