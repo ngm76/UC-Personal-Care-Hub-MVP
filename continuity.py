@@ -178,7 +178,7 @@ def decide(d, plan, records, as_of):
             if "odor" in d.signals:
                 return "Outside this catalogue", "The bathroom odour source is still uncertain. I don't have a verified service match for it here. Ask a suitable provider to confirm the source and scope before arranging work; don't book a whole-home clean just to investigate a smell.", [], []
             return "Outside this catalogue", "I don't have a verified mould or specialist bathroom service here. Confirm the cause and exact work with a suitable provider before booking.", [], []
-        return "Outside this catalogue", "This MVP snapshot does not establish a matching service for that request. Urban Company may offer other options; check its current catalogue and confirm scope before booking.", [], []
+        return "Outside this catalogue", "This MVP snapshot has no verified match for that request. Urban Company may offer other options; check its current catalogue and confirm scope before booking.", [], []
     if "multiple_tasks" in d.signals:
         return "Clarification needed", "There may be more than one task in your request. Which specific item and work should we look at first?", [], []
     if "bathroom_context" in d.signals and "odor" in d.signals:

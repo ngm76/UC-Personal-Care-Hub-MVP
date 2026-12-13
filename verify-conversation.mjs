@@ -70,7 +70,7 @@ export async function verifyConversation({evaluate,waitFor,capture,cdp,origin,li
   await ask("The noise came back",hub("washer","check_warranty_conditions","Coverage unknown"));
   await ask("Fan",hub("electrician","clarify","Clarification needed"));
   await ask("Cleaning only",hub("fan_cleaning","get_service_options","Possible service option",{fragment:"Ceiling fan cleaning"}));
-  await ask("How much will it cost?",hub("other","abstain","Scope needs confirmation"));
+  await ask("How much will it cost?",hub("fan_cleaning","abstain","Scope needs confirmation"));
   await ask("My fan is sparking",hub("unknown","none","Safety first",{mode:"safety"}));
   // History consent and warranty follow-up using actual saved fictional report.
   await evaluate("document.querySelector('nav a[href=\"#home\"]').click()");

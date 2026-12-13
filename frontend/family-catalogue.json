@@ -63,7 +63,7 @@
     "kind": "space",
     "scope": "Confirm rooms, surfaces and exclusions.",
     "work": "Agreed rooms cleaned in the demonstration; exclusions not documented.",
-    "url": "https://www.urbancompany.com/delhi-ncr",
+    "url": "https://www.urbancompany.com/delhi-ncr-professional-home-cleaning",
     "city": "Delhi NCR",
     "checked": "2026-12-13",
     "scope_basis": "Official listing reference; local simulation does not confirm current variant, location, prices or warranty.",
@@ -71,7 +71,7 @@
       "Confirm rooms, surfaces and exclusions."
     ],
     "exclusions": [
-      "Only the referenced service is supported; exact inclusions, price, local availability, provider allocation and warranty entitlement are not established."
+      "Whole-home cleaning excludes some individual tasks (e.g. utensils, walls and ceilings, floor polishing and wet shampooing of upholstery); confirm the variant."
     ],
     "source_type": "listing_reference"
   },
@@ -377,7 +377,7 @@
     ],
     "match": {
       "action": "cleaning",
-      "object_pattern": "\\b(?:sofas?|couches?|upholstery)\\b",
+      "object_pattern": "\\b(?:sofas?|couch(?:es)?|upholstery)\\b",
       "context": "sofa_context"
     }
   },
@@ -595,7 +595,8 @@
     "match": {
       "action": "installation",
       "object_pattern": "\\b(?:ceiling fan|regular fan|decorative fan|smart fan|bldc fan)\\b",
-      "context": "fan_context"
+      "context": "fan_context",
+      "require_object": true
     }
   },
   {
@@ -620,7 +621,8 @@
       "action": "repair",
       "object_pattern": "\\b(?:regular|standard|ordinary|non.smart) (?:ceiling )?fan\\b",
       "exclude_pattern": "\\b(?:bldc|smart)\\b",
-      "context": "fan_context"
+      "context": "fan_context",
+      "require_object": true
     }
   },
   {
@@ -644,7 +646,8 @@
     "match": {
       "action": "repair",
       "object_pattern": "\\btap repair\\b|\\brepair (?:my|the|a) tap\\b",
-      "context": "tap_context"
+      "context": "tap_context",
+      "require_object": true
     }
   },
   {
@@ -691,7 +694,7 @@
     ],
     "match": {
       "action": "grooming",
-      "object_pattern": "\\bwax(?:ing)?\\b.*\\b(?:arms|legs|underarms)\\b"
+      "object_pattern": "\\bwax(?:ing)?\\b(?=.*\\barms\\b)(?=.*\\blegs\\b)(?=.*\\bunderarms\\b)"
     }
   }
 ]

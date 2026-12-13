@@ -12,7 +12,7 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
         // Only the server's allowlisted upstream diagnostic, never raw provider text.
         const u=a.detail?.upstream;
         const upstream=u && typeof u.status==="number"?{status:u.status,code:u.code,type:u.type,param:u.param}:undefined;
-        window.discoveryEvidence.push({upstream,status:response.status,category:d.category,signals:d.signals,tool:a.tool,outcome:a.outcome,mode:a.mode,model:a.model,prompt:a.prompt_version,tokens:a.tokens,ms:Math.round(performance.now()-t),evidenceCount:a.evidence?.length,message:a.message});
+        window.discoveryEvidence.push({upstream,status:response.status,category:d.category,signals:d.signals,tool:a.tool,outcome:a.outcome,mode:a.mode,model:a.model,prompt:a.prompt_version,tokens:a.tokens,ms:Math.round(performance.now()-t),evidenceCount:a.evidence?.length,serviceId:a.service_id,message:a.message});
       }return response;
     };
   }.toString()+")()");
@@ -37,7 +37,7 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
   if(!live&&!fanOnly)cases.push(
     {category:"plumber",prompt:"Kitchen tap",tool:"clarify",outcome:"Clarification needed"},
     {category:"pest",prompt:"Pest control",tool:"clarify",outcome:"Clarification needed"},
-    {category:"men_grooming",prompt:"Beard trim",tool:"clarify",outcome:"Clarification needed"},
+    {category:"beard_trim",prompt:"Beard trim",tool:"get_service_options",outcome:"Possible service option"},
     {category:"other",prompt:"Bed bugs",tool:"abstain",outcome:"Outside this catalogue"},
     {category:"unknown",prompt:"Smoke from my switchboard",tool:"none",outcome:"Safety first"}
   );
@@ -61,7 +61,10 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
       [{category:"washer",prompt:"My washing machine is making noise again",tool:"check_warranty_conditions",outcome:"Coverage unknown"},{category:"purifier",prompt:"My water purifier was repaired last month",tool:"get_service_history",outcome:"Service history"},clarify("men_grooming","I need a haircut at home",{message:"haircut for men or haircut for women"}),option("men_grooming","For men",{continue:true}),option("plumber","My kitchen tap is leaking"),monitor("electrician","The fan isn't dirty anymore")],
       [reject("My tap is dirty but it is not leaking",{message:"clean the tap"}),clarify("unknown","The fan is dirty and making noise"),reject("My bathroom has mould"),option("ac_service","My AC is filthy",{message:"Foam-jet AC service"}),monitor("washer","My washing machine was repaired yesterday but works fine"),clarify("unknown","My fan is dirty and I want my flat deep cleaned")],
       [monitor("unknown","The sofa has no stains now"),option("mattress_cleaning","There are stains on my mattress",{message:"Mattress cleaning"}),option("electrician","My fan won't turn on"),clarify("unknown","My bathroom smells bad"),option("plumber","Drain smell",{continue:true}),option("women_haircut","I need a haircut for women",{message:"Haircut for women"})],
-      [{category:"unknown",prompt:"My AC is dirty but sparks are coming out",tool:"none",outcome:"Safety first"},monitor("electrician","The fan is dirty but I don't need cleaning"),clarify("unknown","My bathroom smells bad"),reject("Not sure",{continue:true,message:"odour source is still uncertain"}),option("electrician","The fan doesn't need cleaning, it needs repair")]
+      [{category:"unknown",prompt:"My AC is dirty but sparks are coming out",tool:"none",outcome:"Safety first"},monitor("electrician","The fan is dirty but I don't need cleaning"),clarify("unknown","My bathroom smells bad"),reject("Not sure",{continue:true,message:"odour source is still uncertain"}),option("electrician","The fan doesn't need cleaning, it needs repair")],
+      [option("bathroom_cleaning","Bathroom is dirty",{message:"Intense bathroom cleaning"}),option("fan_cleaning","Clean my ceiling fan"),option("exhaust_cleaning","Clean my kitchen exhaust fan"),option("sofa_cleaning","My leather couch is dirty"),option("kitchen_cleaning","My kitchen is greasy"),option("chimney_cleaning","My chimney needs cleaning")],
+      [option("chimney_repair","My kitchen chimney is broken"),option("fan_repair","My regular ceiling fan is not working"),option("tap_repair","I need tap repair"),option("curtain_rod","Install a curtain rod on the wall"),option("beard_trim","I want beard trimming"),option("waxing","I want waxing for arms, legs and underarms")],
+      [clarify("men_grooming","I need a haircut at home"),option("women_haircut","For women",{continue:true}),reject("Clean the wall fan"),reject("Fix my sofa"),reject("Clean my AC filters"),option("washer_service","Clean my washing machine")]
     ];
     const batch=Number(process.env.HUB_DISCOVERY_INTENT_BATCH||"1");
     if(!Number.isInteger(batch)||batch<1||batch>groups.length)throw Error("Invalid intent batch");
@@ -91,7 +94,7 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
     const expectedMode=c.tool==="none"?"safety":live?"groq":"offline";
     const card=await evaluate("document.querySelector('#thread .hub-answer:last-child')?.innerText || ''");
     const hasCTA=await evaluate("[...document.querySelectorAll('#thread .hub-answer:last-child button')].some(b=>b.textContent==='View service')");
-    const pass=!!a&&a.status===200&&a.category===c.category&&a.tool===c.tool&&a.outcome===c.outcome&&a.mode===expectedMode&&a.evidenceCount===0&&(!c.message||a.message?.includes(c.message))&&hasCTA===(c.tool==="get_service_options")&&card.includes(c.outcome);
+    const pass=!!a&&a.status===200&&a.category===c.category&&a.tool===c.tool&&a.outcome===c.outcome&&a.mode===expectedMode&&a.evidenceCount===0&&(!c.message||a.message?.includes(c.message))&&hasCTA===(c.tool==="get_service_options")&&a.serviceId===(c.tool==="get_service_options"?c.category:null)&&card.includes(c.outcome);
     console.log("DISCOVERY EVIDENCE",JSON.stringify({case:c.prompt,expected:{category:c.category,tool:c.tool,outcome:c.outcome},passed:pass,hasCTA,...a}));
     if(!pass)failed++;
     if(pass&&c.prompt==="kitchen tap is leaking")await capture("tap-discovery-"+expectedMode,"mobile","#thread .hub-answer:last-child");

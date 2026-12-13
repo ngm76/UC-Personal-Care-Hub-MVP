@@ -9,9 +9,13 @@ class FamilyCatalogueTests(unittest.IsolatedAsyncioTestCase):
         for category, entry in hub.FAMILY_OPTIONS.items():
             with self.subTest(category=category):
                 self.assertTrue(entry["url"].startswith("https://www.urbancompany.com/"))
+                self.assertTrue(entry["supported_tasks"])
+                self.assertTrue(entry["exclusions"])
+                self.assertIn(entry["source_type"], ["listing_reference","category_reference"])
                 signals=["installation"] if category in ("washer","purifier") else ["service_request"]
                 result=await hub.advise(hub.RequestData(category=category,signals=signals),False)
                 self.assertEqual(result.tool,"get_service_options")
+                self.assertEqual(result.service_id,category)
                 self.assertEqual(result.evidence,[])
     async def test_electrical_consultation_and_safety(self):
         for signals in (["installation","service_request"],["noise","service_request"]):
@@ -69,3 +73,18 @@ class FamilyCatalogueTests(unittest.IsolatedAsyncioTestCase):
             result=await hub.advise(hub.RequestData(category="electrician",signals=["hazard"]),True)
             self.assertEqual(result.mode,"safety")
             provider.assert_not_called()
+
+    async def test_expanded_catalogue_provider_grounding(self):
+        for category in ("bathroom_cleaning","fan_cleaning","sofa_cleaning","kitchen_cleaning","chimney_cleaning","women_haircut"):
+            with self.subTest(category=category):
+                d=hub.RequestData(category=category,signals=["service_request"])
+                offline=await hub.advise(d,False)
+                self.assertEqual(offline.service_id,category)
+                self.assertIn(hub.FAMILY_OPTIONS[category]["title"],offline.message)
+                hub.live_requests.clear()
+                with patch.dict("os.environ",{"GROQ_API_KEY":"test-only"}), patch("continuity.completion",return_value=(hub.json.dumps({"tool":"get_service_options","appliance":category}),{})) as provider:
+                    live=await hub.advise(d,True)
+                    self.assertEqual((live.service_id,live.message),(category,offline.message))
+                    self.assertEqual(provider.call_args.kwargs["schema"]["properties"]["appliance"]["enum"],[category])
+                self.assertEqual(live.evidence,[])
+        hub.live_requests.clear()

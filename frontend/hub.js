@@ -11,6 +11,7 @@ let hubConversation=null,hubVersion=0;
 function resetHubConversation(){hubConversation=null;hubVersion++;}
 window.addEventListener("care-change",()=>{if(hubConversation){reset();}});
 function categoryOf(name){
+  const exact=familyOptions.find(o=>o.match&&o.title.toLowerCase()===name.trim().toLowerCase());if(exact)return exact.id;
   if(/dishwasher/i.test(name))return "other";
   if(/wash(er|ing machine)|laundry/i.test(name))return "washer";
   if(/purifier|reverse osmosis|\bro\b/i.test(name))return "purifier";
@@ -158,26 +159,27 @@ function interpretHub(text,prior){
   if(sig.some(v=>["hazard","resolved","multiple_tasks","coverage","history","maintenance","recurrence","preferences","scope_question"].includes(v)))return base;
   if(/\b(?:medical|injur\w*|pregnan\w*|allerg\w*|diagnos\w*|pain relief)\b/i.test(s))return base;
   const negated=/\b(?:no need (?:for|to)|don.t need|doesn.t need|do not need|not asking for|not for|not needed|not required)\b/i.test(s);
-  const taskCleaning=!negated&&(sig.includes("cleaning_task")||base.category==="cleaning"&&sig.includes("scope_unknown")||/\b(?:dirty|filthy|dusty|greasy|grimy|stain(?:s|ed)?|clean(?:ed|ing)?|wash(?:ed|ing)?|scrub(?:bed|bing)?|wipe|dusting)\b/i.test(s)&&!/\b(?:after|since|following|despite)\s+(?:the\s+)?(?:cleaning|being cleaned|washing|a clean)\b/i.test(s)&&!sig.some(v=>["noise","failure","leak","installation"].includes(v)));
+  const actionText=s.replace(/\bwashing machines?\b/gi,"washer");
+  const taskCleaning=!negated&&(sig.includes("cleaning_task")||base.category==="cleaning"&&sig.includes("scope_unknown")||/\b(?:dirty|filthy|dusty|greasy|grimy|stain(?:s|ed)?|clean(?:ed|ing)?|wash(?:ed|ing)?|scrub(?:bed|bing)?|wipe|dusting)\b/i.test(actionText)&&!/\b(?:after|since|following|despite)\s+(?:the\s+)?(?:cleaning|being cleaned|washing|a clean)\b/i.test(s)&&!sig.some(v=>["noise","failure","leak","installation"].includes(v)));
   const historical=/\b(?:was|were|had been|got) (?:\w+ )?(?:repaired|serviced|fixed)\b/i.test(s);
   const taskRepair=!historical&&(sig.some(v=>["failure","noise","leak","unsupported_repair"].includes(v))||/\b(?:repair|fix|broken|fault|not working)\b/i.test(s));
   const taskInstall=/\b(?:install\w*|fit(?:ted|ting)?|mount\w*|replace\w*)\b/i.test(s);
   const haircut=/\b(?:haircut|hair cut)\b/i.test(s)||prior?.signals?.includes("haircut_context")&&/^(?:for women|women|female|ladies)[.!?]?$/i.test(s);
-  const eligible={cleaning:taskCleaning,repair:taskRepair,installation:taskInstall,grooming:true,haircut};
+  const eligible={cleaning:taskCleaning,repair:taskRepair,installation:taskInstall&&!negated,grooming:!negated,haircut:haircut&&!negated};
   const referential=/^(?:cleaning only|routine cleaning|bathroom only|just cleaning|only routine cleaning|clean it|for women|women|female|ladies)[.!?]?$/i.test(s)||/\b(?:it|that)\b.*\b(?:instead|clean|repair|fix)\b|\bclean\b.*\b(?:it|that)\b/i.test(s);
   const candidates=familyOptions.filter(o=>{
     const m=o.match;if(!m||!eligible[m.action])return false;
     if(m.exclude_pattern&&new RegExp(m.exclude_pattern,"i").test(s))return false;
     const object=new RegExp(m.object_pattern,"i").test(s);
     const context=referential&&((m.context&&((prior?.signals||[]).includes(m.context)||sig.includes(m.context)))||prior?.category===o.id||o.id==="bathroom_cleaning"&&prior?.category==="cleaning"&&/bathroom only/i.test(s));
-    return object||context;
+    return object||(!m.require_object&&context);
   });
   // No silent choice between multiple distinct service tasks. Specific item
   // exclusions on the broad room entries prevent unrequested packages.
   if(candidates.length>1)return {category:"unknown",signals:["multiple_tasks"],component:"unknown"};
   if(candidates.length===1){
     const o=candidates[0];
-    return {category:o.id,signals:["service_request",...(o.match.context?[o.match.context]:[])],component:"unknown"};
+    return {category:o.id,signals:["service_request",...(o.match.action==="installation"?["installation"]:[]),...(o.match.context?[o.match.context]:[])],component:"unknown"};
   }
   return base;
 }
@@ -187,7 +189,7 @@ function interpretHubLegacy(text,prior){
   const s=text.trim(), found=categoryOf(s);
   const previousObject=prior.signals?.find(v=>/_context$/.test(v));
   const inferred=({fan_context:"electrician",tap_context:"plumber",ac_context:"ac",washer_context:"washer",purifier_context:"purifier"})[previousObject]||prior.category;
-  const explicitTopic=found!=="unknown"||/\b(?:curtains?|chimneys?|sofas?|couches?|benches?|laptops?|phones?|dishwashers?)\b/i.test(s);
+  const explicitTopic=found!=="unknown"||/\b(?:curtains?|chimneys?|sofas?|couch(?:es)?|benches?|laptops?|phones?|dishwashers?)\b/i.test(s);
   if(explicitTopic&&found!==prior.category&&found!==inferred)return base;
   const scopeQuestion=/\b(?:how much|price|cost|charge|quote|availability|available|included|include|what does (?:it|that) cover|can i book|is it suitable|exact scope|alternatives?)\b/i.test(s)&&!/warranty|coverage|covered|again|recurr|smoke|sparks?|burning smell|electric shock/i.test(s);
   if(scopeQuestion&&prior.category!=="unknown"&&!base.signals.includes("cleaning_task")&&!base.signals.includes("unsupported_repair")&&!base.signals.includes("resolved")){
@@ -224,19 +226,19 @@ function interpretHubBase(text,prior){
   const soilTask=soilWords.test(positiveText);
   const cleaningDeclined=/\b(?:no need (?:for|to)|don.t need|doesn.t need|do not need|not asking for|not for)\b.*\b(?:clean|cleaning|wash|washing|dusting)\b|\b(?:cleaning|clean|washing|dusting) (?:is )?not (?:needed|required)\b/i.test(requestedText);
   const cleanTask=(cleanTaskRequested||soilTask)&&!cleaningDeclined;
-  const specificItem=/\b(?:fans?|chimneys?|taps?|faucets?|sinks?|sofas?|couches?|upholstery|curtains?|carpets?|mattress(?:es)?|ovens?|fridges?|refrigerators?|washers?|washing machines?|purifiers?|filters?|ac|air conditioners?)\b/i.test(actionText);
+  const specificItem=/\b(?:fans?|chimneys?|taps?|faucets?|sinks?|sofas?|couch(?:es)?|upholstery|curtains?|carpets?|mattress(?:es)?|ovens?|fridges?|refrigerators?|washers?|washing machines?|purifiers?|filters?|ac|air conditioners?)\b/i.test(actionText);
   const specificClean=specificItem||/\b(?:kitchens?|balcon(?:y|ies)|bedrooms?|bathrooms?|toilets?)\b/i.test(actionText);
   const wholeHome=/\b(?:home|house|flat|apartment) (?:deep )?cleaned\b|\b(?:whole|entire|full)[ -]?(?:home|house|flat|apartment)\b|\b(?:home|house|apartment|flat) (?:deep )?clean(?:ing)?\b|\bdeep clean\b.*\b(?:home|house|flat|apartment)\b|\bclean (?:my|the) (?:home|house|flat|apartment)\b/i.test(actionText);
   const historicalRepair=/\b(?:was|were|had been|got) (?:\w+ )?(?:repaired|serviced|fixed)\b|\b(?:repaired|serviced|fixed) (?:last|yesterday|ago|previously)\b/i.test(actionText);
   const repairTask=/\b(?:fix(?:ed|ing)?|repair(?:ed|ing|s)?|mend(?:ed|ing)?|restore(?:d)?|broken|faulty)\b/i.test(positiveText)&&!historicalRepair;
-  const unsupportedObject=/\b(?:sofas?|couches?|upholstery|chimneys?|dishwashers?|ovens?|fridges?|refrigerators?|dryers?|microwaves?|televisions?|tv|laptops?|phones?)\b/i.test(actionText);
+  const unsupportedObject=/\b(?:sofas?|couch(?:es)?|upholstery|chimneys?|dishwashers?|ovens?|fridges?|refrigerators?|dryers?|microwaves?|televisions?|tv|laptops?|phones?)\b/i.test(actionText);
   const fan=/\bfans?\b/i.test(actionText),tap=/\b(?:taps?|faucets?)\b/i.test(actionText);
   const odor=/\b(?:smells?|odou?r|musty|stink(?:s|ing)?|mildew)\b/i.test(actionText);
   const bathroom=/\b(?:bathrooms?|toilets?)\b/i.test(actionText);
   const grooming=/\b(?:haircut|hair cut)\b/i.test(actionText);
   const explicitMen=/\b(?:men|mens|men.s|male|man|boy|boys)\b/i.test(actionText);
   const explicitWomen=/\b(?:women|womens|women.s|female|woman|girl|girls|ladies)\b/i.test(actionText);
-  const objectSignal=fan?"fan_context":tap?"tap_context":/\bchimneys?\b/i.test(text)?"chimney_context":/\b(?:sofas?|couches?|upholstery)\b/i.test(text)?"sofa_context":found==="ac"?"ac_context":found==="washer"?"washer_context":found==="purifier"?"purifier_context":null;
+  const objectSignal=fan?"fan_context":tap?"tap_context":/\bchimneys?\b/i.test(text)?"chimney_context":/\b(?:sofas?|couch(?:es)?|upholstery)\b/i.test(text)?"sofa_context":found==="ac"?"ac_context":found==="washer"?"washer_context":found==="purifier"?"purifier_context":null;
   const priorObject=prior?.signals?.find(v=>["fan_context","tap_context","chimney_context","sofa_context","ac_context","washer_context","purifier_context"].includes(v));
   const explicitNew=found!=="unknown"||unsupportedObject||(specificClean&&cleanTask);
   const contextualPrior=prior&&prior.category!=="unknown";

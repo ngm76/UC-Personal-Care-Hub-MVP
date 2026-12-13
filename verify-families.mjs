@@ -85,7 +85,7 @@ export async function verifyFamilies({evaluate,waitFor,capture,cdp,origin}){
       await clickText("#quick button","Continue without history");
       await waitFor("!busy && !!document.querySelector('#thread .hub-answer')");
       assert.equal(await evaluate("!!hubConversation.profile"),false);
-      assert.match(await evaluate("document.querySelector('#thread .hub-answer:last-child').innerText"),/no saved visits/i);
+      assert.match(await evaluate("document.querySelector('#thread .hub-answer:last-child').innerText"),/no saved visit/i);
     }
     console.log("PASS family lifecycle + natural language "+id);
   }
@@ -111,7 +111,7 @@ export async function verifyFamilies({evaluate,waitFor,capture,cdp,origin}){
   assert.equal(await evaluate("!!hubConversation.profile"),false);
   await ask("Clean my bathroom","Possible service option",3);
   assert.equal(await evaluate("hubConversation.category"),"bathroom_cleaning");
-  await clickText("#thread button","View service");
+  await clickText("#thread .hub-answer:last-child button","View service");
   assert.match(await evaluate("document.querySelector('#inAppModalContent').innerText"),/Intense bathroom cleaning/);
   await clickText("#familyBody button","Preview demonstration booking");
   await clickText("#familyBody button","Confirm demonstration");

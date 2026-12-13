@@ -137,3 +137,5 @@ User-provided PowerShell screenshot shows continuity-v3 offline responses and HT
 
 ### Catalogue correction
 Official Delhi NCR listing audit found specific services absent from the original 15-entry snapshot. Expanded to 32 entries with supported tasks, exclusions, source type and URL. Matching uses local bounded intent and per-service task/object criteria; recommendations are grounded in the selected reference and carry a server-derived service ID to the existing demonstration flow. Existing service IDs and history remain intact; new services use separate IDs so unrelated history is never automatically attached. Direct source tests only; full regression/live verification pending. No main merge or deployment.
+
+Direct source audit initially found false cleaning due to the noun "washing machine", selection of a regular-fan repair from context alone, and an incorrect singular couch pattern. Corrected all three and reran 103 category assertions with no failures. Added source-specific tests and server-returned service ID assertions; no runtime browser/live execution claimed.

@@ -81,3 +81,5 @@ Offline discovery verification submits at most 45 scenarios per batch and pauses
 
 ## Verified local catalogue snapshot
 32 source-referenced entries across six existing families. Added distinct service IDs and task/object matching for common cleaning, appliance service, grooming and repair/installation requests. The snapshot is representative, not live UC inventory. No price, availability or warranty claim. The server returns the validated service ID for the card; raw text stays local. New visit fixtures retain unknowns. Full browser and live tests pending.
+
+The expanded catalogue regression includes 103 intent turns (18 live batches). Batches 16–18 cover sourced service additions; execute separately under the existing free-tier budget. Direct parser checks passed 103/103 category assertions; browser, full Python and live provider checks remain pending.
