@@ -97,6 +97,23 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
     const pass=!!a&&a.status===200&&a.category===c.category&&a.tool===c.tool&&a.outcome===c.outcome&&a.mode===expectedMode&&a.evidenceCount===0&&(!c.message||a.message?.includes(c.message))&&hasCTA===(c.tool==="get_service_options")&&a.serviceId===(c.tool==="get_service_options"?c.category:null)&&card.includes(c.outcome);
     console.log("DISCOVERY EVIDENCE",JSON.stringify({case:c.prompt,expected:{category:c.category,tool:c.tool,outcome:c.outcome},passed:pass,hasCTA,...a}));
     if(!pass)failed++;
+    // For new sourced options, verify the actual latest card opens exactly its
+    // server-approved listing and demonstration preview. No real booking,
+    // provider call or persistent record is created by these checks.
+    if(pass && c.tool==="get_service_options" && await evaluate("familyOptions.some(o=>o.id==="+JSON.stringify(c.category)+"&&!!o.match)")){
+      const title=await evaluate("familyOptions.find(o=>o.id==="+JSON.stringify(c.category)+").title");
+      await evaluate("[...document.querySelectorAll('#thread .hub-answer:last-child button')].find(b=>b.textContent==='View service').click()");
+      await waitFor("!document.querySelector('#inAppModalBackdrop').classList.contains('hidden') && !!document.querySelector('#familyBody')");
+      assert.equal(await evaluate("document.querySelector('#inAppModalContent h2').textContent"),title);
+      assert.equal(await evaluate("document.querySelector('#familyBody a').href"),await evaluate("familyOptions.find(o=>o.id==="+JSON.stringify(c.category)+").url"));
+      await evaluate("[...document.querySelectorAll('#familyBody button')].find(b=>b.textContent==='Preview demonstration booking').click()");
+      assert.ok(await evaluate("document.querySelector('#familyBody').innerText.includes("+JSON.stringify(title)+")"));
+      assert.ok(await evaluate("document.querySelector('#familyBody').innerText.includes('Demo only')"));
+      if(c.prompt==="Bathroom is dirty")await capture("catalogue-bathroom-preview-"+expectedMode,"mobile");
+      await evaluate("document.querySelector('#inAppModalContent [aria-label=\"Close dialog\"]').click()");
+      await waitFor("getComputedStyle(document.querySelector('#inAppModalBackdrop')).display==='none'");
+      console.log("PASS grounded listing and booking preview: "+c.category);
+    }
     if(pass&&c.prompt==="kitchen tap is leaking")await capture("tap-discovery-"+expectedMode,"mobile","#thread .hub-answer:last-child");
     if(pass&&c.prompt==="I need someone to install a fan")await capture("fan-discovery-"+expectedMode,"mobile","#thread .hub-answer:last-child");
     if(!a||[429,503].includes(a.status))throw Error("Provider or rate limit; stopping without retry");
