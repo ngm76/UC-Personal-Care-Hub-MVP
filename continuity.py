@@ -18,11 +18,11 @@ from workflow import Strict
 Category = Literal["washer", "purifier", "ac", "cleaning", "pest", "women_grooming", "women_spa", "men_grooming", "men_massage", "electrician", "plumber", "carpenter", "painting", "waterproofing", "wall_panels", "unknown", "other"]
 FAMILY_OPTIONS = {entry["id"]: entry for entry in json.loads((Path(__file__).parent / "frontend" / "family-catalogue.json").read_text(encoding="utf-8"))}
 Signal = Literal["noise", "low_flow", "leak", "failure", "installation", "recurrence", "coverage",
-                 "resolved", "maintenance", "history", "hazard", "unclear", "spin", "preferences", "unknown_part", "service_request", "scope_unknown"]
+                 "resolved", "maintenance", "history", "hazard", "unclear", "spin", "preferences", "unknown_part", "service_request", "scope_unknown", "cleaning_task", "unsupported_repair", "unsupported_task", "multiple_tasks", "fan_context", "tap_context", "odor"]
 Part = Literal["bearing", "filter", "pump", "motor", "unknown"]
 Action = Literal["check_warranty_conditions", "get_service_options", "get_service_history",
                  "get_maintenance_guidance", "get_customer_preferences", "clarify", "monitor", "abstain"]
-PROMPT_VERSION = "continuity-v2"
+PROMPT_VERSION = "continuity-v3"
 CATALOGUE = {
     ("washer", False): "Washing machine fault assessment",
     ("washer", True): "Washing machine installation enquiry",
@@ -82,12 +82,12 @@ class Answer(Strict):
 
 def allowed_tools(d, records):
     sig = set(d.signals)
-    if d.category == "other":
-        return ["abstain"]
-    if d.category == "unknown":
-        return ["clarify"]
     if "resolved" in sig:
         return ["monitor"]
+    if d.category == "other" or sig & {"cleaning_task", "unsupported_repair", "unsupported_task"}:
+        return ["abstain"]
+    if d.category == "unknown" or "multiple_tasks" in sig:
+        return ["clarify"]
     if "coverage" in sig or "recurrence" in sig:
         return ["check_warranty_conditions"]
     if "maintenance" in sig:
@@ -105,8 +105,12 @@ def allowed_tools(d, records):
         return ["get_service_options"]
     if d.category in FAMILY_OPTIONS and d.category not in ("washer", "purifier"):
         return ["get_service_options"] if "service_request" in sig else ["clarify"]
+    if "odor" in sig:
+        return ["get_service_options"] if "service_request" in sig else ["clarify"]
     if "noise" in sig and "spin" not in sig:
         return ["clarify", "get_service_history"] if records else ["clarify"]
+    if "spin" in sig and "noise" in sig:
+        return ["get_service_options"]
     return ["get_service_options", "clarify"]
 
 
@@ -144,13 +148,23 @@ def decide(d, plan, records, as_of):
     if tool == "monitor":
         return "No immediate service", "If it is working normally and the issue has stopped, monitor it. There is no reason here to arrange another visit.", [], []
     if tool == "abstain":
-        return "Outside this catalogue", "I have no verified service match for that request in this bounded catalogue.", [], []
+        if "cleaning_task" in d.signals:
+            return "Outside this catalogue", "You're asking for cleaning of a specific item or fixture. I don't have a verified standalone option for that work in this catalogue. Confirm the exact cleaning scope with the provider; there's no need to book a repair or a whole-home clean just for this.", [], []
+        if "unsupported_repair" in d.signals:
+            return "Outside this catalogue", "I understand you need that item repaired. I don't have a verified repair option for it here. Check with a provider that handles this specific work before booking anything.", [], []
+        return "Outside this catalogue", "I don't have a verified service match for that specific request in this catalogue. Confirm the work with an appropriate provider before booking.", [], []
+    if "multiple_tasks" in d.signals:
+        return "Clarification needed", "There may be more than one task in your request. Which specific item and work should we look at first?", [], []
     if d.category == "unknown":
-        return "Clarification needed", "Which service do you need? Choose one family or describe a specific task.", [], ["Washing machine", "Water purifier", "AC repair", "Home deep cleaning", "Threading", "Haircut for men", "Electrician consultation", "Home painting consultation"]
+        return "Clarification needed", "What would you like done, and to which item or area?", [], []
     if d.category == "electrician":
-        return "Clarification needed", "Do you need a fan installed, or is an existing fan, switch or socket faulty? The supported option is an electrician consultation; installation and repairs are not guaranteed. If there are sparks or smoke, stop using it and seek qualified help.", [], ["Fan installation", "Fan making noise", "Switchboard repair", "Electrician consultation"]
+        if "fan_context" in d.signals:
+            return "Clarification needed", "What do you need done to the fan: install it, check an unusual noise, or just clean it?", [], ["Fan installation", "Fan making noise", "Cleaning only"]
+        return "Clarification needed", "What electrical fixture needs attention, and what work or fault is involved? The available option is a consultation, not a guaranteed repair.", [], ["Fan installation", "Fan making noise", "Switchboard repair", "Electrician consultation"]
     if d.category == "plumber":
-        return "Clarification needed", "Is the tap or pipe leaking, is a drain blocked, or is there another plumbing problem? The reference option is a plumber consultation, not a guaranteed repair.", [], ["Leaking tap", "Blocked drain", "Plumber consultation"]
+        if "tap_context" in d.signals:
+            return "Clarification needed", "Is the tap leaking, not working, or do you just need it cleaned?", [], ["Leaking tap", "Tap not working", "Cleaning only"]
+        return "Clarification needed", "What plumbing work is needed? Is there a leak, blockage or another issue?", [], ["Leaking tap", "Blocked drain", "Plumber consultation"]
     if d.category == "pest" and "scope_unknown" in d.signals:
         return "Clarification needed", "Is the pest issue in the kitchen or bathroom? The reference option covers those areas; other treatments are not established.", [], ["Kitchen pest control", "Bathroom pest control", "Other area"]
     if d.category == "men_grooming" and "scope_unknown" in d.signals:
@@ -161,8 +175,12 @@ def decide(d, plan, records, as_of):
         return "Clarification needed", "Is this a wall-mounted shelf, or ceiling mounting or other work? Only the wall shelf example is in the reference catalogue.", [], ["Wall shelf installation", "Ceiling mounting", "Other work"]
     if d.category not in ("washer", "purifier"):
         return "Clarification needed", "What specific work do you need? The reference catalogue does not establish a match for this request yet. You can also browse services.", [], []
+    if "odor" in d.signals:
+        return "Clarification needed", "Is the smell coming from the washing machine drum or drainage, and does it persist? Check the manufacturer's care instructions before arranging a visit.", [], ["Drum smells", "Drain smells", "Persistent smell", "Smell is gone"]
     if "noise" in d.signals:
-        return "Clarification needed", "When do you hear the noise?", [], ["Only during the spin cycle", "It has stopped", "It returned after repair"]
+        if d.category == "washer":
+            return "Clarification needed", "When do you hear the noise?", [], ["Only during the spin cycle", "It has stopped", "It returned after repair"]
+        return "Clarification needed", "When does the purifier make the noise, and has its water flow changed?", [], ["Low flow", "It has stopped", "It returned after repair"]
     return "Clarification needed", "What has changed, or what work do you need?", [], ["Installation", "Performance issue", "Check documented warranty"]
 
 
@@ -194,7 +212,7 @@ async def advise(d: RequestData, live: bool):
         summary = {"appliance":d.category,"signals":d.signals,"component":d.component,
                    "matching_visits":len(records),"allowed_tools":allowed}
         prompt = ("Choose the most useful permitted tool for this household request. Copy the appliance. "
-                  "Prefer a specific service option for a clear new requirement. Ask when essential details are missing. "
+                  "Prefer a specific service option only for a clear supported requirement. Do not recommend repair or broader packages for unsupported work. Ask when essential details are missing. "
                   "Return JSON only. "+json.dumps(summary))
         schema = Plan.model_json_schema()
         # Apply scope at generation time as well as after validation.

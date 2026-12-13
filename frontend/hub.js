@@ -152,9 +152,20 @@ function renderHubOverview(){
 }
 function interpretHub(text,prior){
   const found=categoryOf(text);
+  // Resolve requested work separately from the mentioned object. No raw text leaves this parser.
+  const actionText=text.toLowerCase();
+  const cleanTask=/\b(?:clean(?:s|ed|ing)?|wash(?:es|ed|ing)?|wipe|dust(?:ing)?|descal(?:e|ing)|scrub|saniti[sz]e|remove (?:the )?(?:stains?|dust|grease))\b/i.test(actionText.replace(/\bwashing machines?\b/g,"washer"));
+  const specificClean=/\b(?:fans?|chimneys?|taps?|faucets?|sinks?|sofas?|couches?|upholstery|curtains?|carpets?|mattress(?:es)?|ovens?|fridges?|refrigerators?|washers?|washing machines?|purifiers?|filters?|ac|air conditioners?)\b/i.test(actionText);
+  const wholeHome=/\b(?:whole|entire|full)[ -]?(?:home|house|flat|apartment)\b|\b(?:home|house|apartment|flat) (?:deep )?clean(?:ing)?\b|\bdeep clean\b.*\b(?:home|house|flat|apartment)\b|\bclean (?:my|the) (?:home|house|flat|apartment)\b/i.test(actionText);
+  const repairTask=/\b(?:fix|repair|mend|restore|broken|faulty)\b/i.test(actionText);
+  const unsupportedObject=/\b(?:sofas?|couches?|upholstery|chimneys?|dishwashers?|ovens?|fridges?|refrigerators?|dryers?|microwaves?|televisions?|tv|laptops?|phones?)\b/i.test(actionText);
+  const fan=/\bfans?\b/i.test(actionText),tap=/\b(?:taps?|faucets?)\b/i.test(actionText);
+  const odor=/\b(?:smells?|odou?r|musty|stink(?:s|ing)?|mildew)\b/i.test(actionText);
+  const explicitNew=found!=="unknown"||unsupportedObject||specificClean;
+  const contextualPrior=prior?.waiting||prior?.profile||prior?.signals?.includes("history");
   // An unrelated new message must not silently inherit the previous service.
-  const followup=prior?.waiting || /warranty|coverage|covered|history|last.*visit|last.*service|care guidance|maintenance|preferences|recorded parts/i.test(text);
-  const category=found==="unknown"&&(followup||/ceiling mounting|other work|bathroom only/i.test(text)&&prior?.waiting)?prior?.category||"unknown":found;
+  const followup=contextualPrior && (/warranty|coverage|covered|history|last.*visit|last.*service|care guidance|maintenance|preferences|recorded parts/i.test(text)||prior?.waiting&&/^(?:only during.*|during.*|when.*|bearing|filter|pump|motor|i don.t know which part|not sure which part|installation|performance issue|it has stopped|it returned after repair|working fine|no noise|ceiling mounting|other work|bathroom only|other area|beard only|kitchen|bathroom|cleaning only|dusting only|just cleaning|drum smells|drain smells|persistent smell|smell is gone|it smells bad|making noise|install it|leaking|dripping|blocked drain)[.!?]?$/i.test(text.trim()));
+  const category=found==="unknown"&&!explicitNew&&followup?prior?.category||"unknown":found;
   const detected=familyMatches(text);
 
   const rules={hazard:/smoke|sparks?|burning smell|electric shock|exposed wir|live wir|smell of gas|bypass|rewire|open.*motor/i,
@@ -165,9 +176,32 @@ function interpretHub(text,prior){
     maintenance:/maintenance|remind|care guidance/i,preferences:/preference|preferred time/i};
   let signals=Object.keys(rules).filter(k=>rules[k].test(text));
   if(signals.includes("hazard"))return {category:"unknown",signals:["hazard"],component:"unknown"};
-  if(detected.length>1)return {category:"unknown",signals:["unclear"],component:"unknown"};
+  const response=(category,signals)=>({category,signals,component:"unknown"});
+  // A resolved symptom is not demand. Safety above always wins.
+  const negatedResolved=/not working (normally|fine)|not resolved|still (noisy|leaking)|stopped working/i.test(text);
+  if(!negatedResolved&&(signals.includes("resolved")||/\b(?:smell|noise|leak|issue) (?:is gone|has gone|went away)\b/i.test(text)))return response(familyCategorySupported(category)?category:familyCategorySupported(prior?.category)?prior.category:"unknown",["resolved"]);
+  const independentFault=/\b(?:leak(?:s|ing)?|drip(?:s|ping)?|not cooling|not working|broken|sparks?|rattl(?:e|ing|es)|noisy|noise)\b/i.test(text);
+  // Multiple independent tasks need separation rather than an unrelated bundle.
+  if(cleanTask&&independentFault&&/\b(?:and|also|plus)\b/i.test(text))return response("unknown",["multiple_tasks"]);
+  if(cleanTask&&specificClean&&!wholeHome)return response("other",["cleaning_task"]);
+  if(cleanTask&&specificClean&&wholeHome)return response("unknown",["multiple_tasks"]);
+  if(prior?.waiting&&/^(?:cleaning only|dusting only|just cleaning)[.!?]?$/i.test(text.trim()))return response("other",["cleaning_task"]);
+  if(unsupportedObject)return response("other",[repairTask?"unsupported_repair":"unsupported_task"]);
+  if(detected.length>1)return response("unknown",["multiple_tasks"]);
+  if(category==="washer"&&odor&&!signals.some(s=>["coverage","recurrence","history","installation"].includes(s))){
+    if(/persistent|keeps|still|drain smells/i.test(text))return response("washer",["odor","service_request"]);
+    return response("washer",["odor"]);
+  }
+  if(prior?.waiting&&prior.signals.includes("odor")&&category==="washer"){
+    if(/persistent smell|drum smells|drain smells/i.test(text))return response("washer",["odor","service_request"]);
+  }
+  if(category==="electrician"&&fan)signals.push("fan_context");
+  if(category==="plumber"&&tap)signals.push("tap_context");
   if(/medical|injur(?:y|ed)|pregnan|allerg|diagnos|pain relief|chest pain/i.test(text) && ["women_grooming","women_spa","men_grooming","men_massage"].includes(category))return {category:"other",signals:["unclear"],component:"unknown"};
   if(detected.length===1 && explicitFamilyRequest(category,text))signals.push("service_request");
+  if(prior?.waiting && category===prior.category && category==="electrician" && /^(making noise|install it)[.!?]?$/i.test(text.trim()))signals.push("service_request");
+  if(prior?.waiting && category===prior.category && category==="plumber" && /^(leaking|dripping)[.!?]?$/i.test(text.trim()))signals.push("service_request");
+  if(category==="electrician"&&fan&&/\b(?:fan|fans)\b/i.test(text)&&!signals.some(s=>["installation","noise","failure","service_request","history","coverage","maintenance","recurrence"].includes(s)))signals.push("unclear");
   if(prior?.waiting && category==="pest" && /kitchen|bathroom/i.test(text) && !/other area/i.test(text))signals.push("service_request");
   // An ordinary repeat grooming/cleaning request is not a warranty claim.
   if(signals.includes("service_request") && ["women_grooming","women_spa","men_grooming","men_massage","cleaning"].includes(category) && !/warranty|cover(age|ed)?\b|redo|rework|not done|poor service/i.test(text))signals=signals.filter(s=>s!=="recurrence");
@@ -183,9 +217,10 @@ function interpretHub(text,prior){
   if(/washer|washing machine/i.test(text)&&/water purifier/i.test(text))return {category:"unknown",signals:["unclear"],component:"unknown"};
   const part=text.match(/\b(bearing|pump|filter|motor)s?\b/i)?.[1]?.toLowerCase();
   const same=prior?.category===category||prior?.category==="unknown";
-  if(same && prior?.waiting)signals=[...new Set([...prior.signals.filter(s=>s!=="unclear" && !(s==="scope_unknown" && signals.includes("service_request") && !signals.includes("scope_unknown"))),...signals])];
+  // Carry old symptoms only for a response to the outstanding question, not a new explicit task.
+  if(same && prior?.waiting && (!explicitNew&&followup || prior.signals.includes("scope_unknown")&&signals.includes("service_request")&&category===prior.category))signals=[...new Set([...prior.signals.filter(s=>s!=="unclear" && !(s==="scope_unknown" && signals.includes("service_request") && !signals.includes("scope_unknown"))),...signals])];
   if(/don.t know which part|not sure which part/i.test(text))signals.push("unknown_part");
-  return {category,signals:signals.length?signals:["unclear"],component:part||(same&&prior?.waiting?prior.component:"unknown")||"unknown"};
+  return {category,signals:signals.length?[...new Set(signals)].slice(0,12):["unclear"],component:part||(same&&prior?.waiting&&!explicitNew&&followup?prior.component:"unknown")||"unknown"};
 }
 async function sendHubTurn(text){
   if(busy)return;

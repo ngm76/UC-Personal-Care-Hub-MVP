@@ -23,6 +23,32 @@ class FamilyCatalogueTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.tool,"clarify")
         self.assertIn("Fan installation",result.choices)
 
+    async def test_intent_scope_and_mock_live(self):
+        cases=[
+            ("other",["cleaning_task"],"abstain","specific item"),
+            ("electrician",["cleaning_task","service_request"],"abstain","specific item"),
+            ("other",["unsupported_repair"],"abstain","repaired"),
+            ("electrician",["fan_context","unclear"],"clarify","just clean"),
+            ("plumber",["tap_context"],"clarify","cleaned"),
+            ("washer",["odor"],"clarify","drum or drainage"),
+            ("washer",["odor","service_request"],"get_service_options","Washing machine fault assessment"),
+            ("unknown",["resolved"],"monitor","no reason"),
+            ("unknown",["multiple_tasks"],"clarify","one task"),
+        ]
+        for category,signals,tool,fragment in cases:
+            with self.subTest(category=category,signals=signals):
+                d=hub.RequestData(category=category,signals=signals)
+                offline=await hub.advise(d,False)
+                self.assertEqual(offline.tool,tool)
+                self.assertIn(fragment,offline.message)
+                hub.live_requests.clear()
+                with patch.dict("os.environ",{"GROQ_API_KEY":"test-only"}), patch("continuity.completion",return_value=(hub.json.dumps({"tool":tool,"appliance":category}),{})) as provider:
+                    live=await hub.advise(d,True)
+                    self.assertEqual((live.mode,live.tool,live.message),("groq",tool,offline.message))
+                    self.assertEqual(provider.call_args.kwargs["schema"]["properties"]["tool"]["enum"],[tool])
+                self.assertEqual(live.evidence,[])
+        hub.live_requests.clear()
+
     async def test_scope_and_hazard(self):
         ambiguous=await hub.advise(hub.RequestData(category="carpenter",signals=["installation","scope_unknown"]),False)
         self.assertEqual(ambiguous.tool,"clarify")
