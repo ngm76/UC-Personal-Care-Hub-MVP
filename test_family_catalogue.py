@@ -31,6 +31,7 @@ class FamilyCatalogueTests(unittest.IsolatedAsyncioTestCase):
             ("electrician",["fan_context","unclear"],"clarify","just clean"),
             ("plumber",["tap_context"],"clarify","cleaned"),
             ("washer",["odor"],"clarify","drum or drainage"),
+            ("washer",["odor","odor_location"],"clarify","Does the smell persist"),
             ("washer",["odor","service_request"],"get_service_options","Washing machine fault assessment"),
             ("unknown",["resolved"],"monitor","no reason"),
             ("unknown",["multiple_tasks"],"clarify","one task"),

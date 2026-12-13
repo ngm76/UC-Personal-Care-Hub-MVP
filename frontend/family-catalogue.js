@@ -23,7 +23,7 @@ function familyMatches(text){
 function familyCategorySupported(id){return ["washer","purifier",...Object.keys(familyPatterns)].includes(id);}
 function explicitFamilyRequest(category,text){
   const tests={
-    ac:/\brepair\b|not cooling|stopped cooling|not working|fault/i,
+    ac:/\brepair\b|not cooling|isn.t cooling|stopped cooling|no cooling|blowing warm air|not working|fault|noise|noisy/i,
     cleaning:/deep clean|home clean|apartment clean|clean (my|the) (home|house|flat)/i,
     pest:/pest control|cockroach|roaches|pest|bed bugs/i,
     women_grooming:/threading|eyebrow/i,
@@ -31,7 +31,7 @@ function explicitFamilyRequest(category,text){
     men_grooming:/haircut|hair cut/i,
     men_massage:/massage/i,
     electrician:/consultation|repair|fix|switchboard|not working|won.t work|broken|dead socket|\b(?:install|fit|mount|replace)\w*\b.*\bfan\b|\bfan\b.*(?:noise|noisy|rattl|buzz|hum|wobbl|install|fit|replace)/i,
-    plumber:/consultation|repair|fix|leak|drip|block|clog|overflow|won.t flush/i,
+    plumber:/consultation|repair|fix|leak|drip|block|clog|overflow|won.t flush|not working|broken/i,
     carpenter:/wall.*shelf|shelf.*wall/i,
     painting:/paint|repaint/i, waterproofing:/waterproof|wall seepage|damp wall/i,wall_panels:/wall panels?|statement wall/i
   };

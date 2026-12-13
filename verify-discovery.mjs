@@ -12,7 +12,7 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
         // Only the server's allowlisted upstream diagnostic, never raw provider text.
         const u=a.detail?.upstream;
         const upstream=u && typeof u.status==="number"?{status:u.status,code:u.code,type:u.type,param:u.param}:undefined;
-        window.discoveryEvidence.push({upstream,status:response.status,category:d.category,signals:d.signals,tool:a.tool,outcome:a.outcome,mode:a.mode,model:a.model,prompt:a.prompt_version,tokens:a.tokens,ms:Math.round(performance.now()-t),evidenceCount:a.evidence?.length});
+        window.discoveryEvidence.push({upstream,status:response.status,category:d.category,signals:d.signals,tool:a.tool,outcome:a.outcome,mode:a.mode,model:a.model,prompt:a.prompt_version,tokens:a.tokens,ms:Math.round(performance.now()-t),evidenceCount:a.evidence?.length,message:a.message});
       }return response;
     };
   }.toString()+")()");
@@ -41,9 +41,26 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
     {category:"other",prompt:"Bed bugs",tool:"abstain",outcome:"Outside this catalogue"},
     {category:"unknown",prompt:"Smoke from my switchboard",tool:"none",outcome:"Safety first"}
   );
+  if(process.env.HUB_DISCOVERY_INTENT_ONLY==="1"){
+    const option=(category,prompt,extra={})=>({category,prompt,tool:"get_service_options",outcome:"Possible service option",...extra});
+    const reject=(prompt,extra={})=>({category:"other",prompt,tool:"abstain",outcome:"Outside this catalogue",message:"verified",...extra});
+    const clarify=(category,prompt,extra={})=>({category,prompt,tool:"clarify",outcome:"Clarification needed",...extra});
+    const monitor=(category,prompt,extra={})=>({category,prompt,tool:"monitor",outcome:"No immediate service",...extra});
+    const groups=[
+      [reject("fan needs cleaning",{message:"specific item"}),option("electrician","fan is making noise",{message:"Electrician consultation"}),option("electrician","Install a new ceiling fan"),reject("AC needs cleaning",{message:"specific item"}),reject("Clean my kitchen chimney"),option("plumber","My bathroom tap is leaking")],
+      [reject("Clean stains around my bathroom tap"),clarify("washer","My washing machine smells bad",{message:"drum or drainage"}),clarify("washer","Drum smells",{continue:true,message:"Does the smell persist"}),monitor("washer","Smell is gone",{continue:true}),reject("I need to fix my sofa",{message:"repaired"}),option("cleaning","Deep clean my flat")],
+      [clarify("electrician","Fan",{message:"just clean"}),reject("Cleaning only",{continue:true}),clarify("plumber","Kitchen tap",{message:"cleaned"}),option("plumber","Leaking",{continue:true}),option("women_grooming","Eyebrow threading"),option("men_grooming","Haircut for men")],
+      [option("painting","Repaint my living room"),option("pest","Cockroaches in my kitchen"),option("ac","My AC is not cooling after cleaning"),clarify("unknown","Clean my fan and fix my leaking tap",{message:"one task"}),monitor("electrician","Fan is working fine"),{category:"unknown",prompt:"My fan is sparking",tool:"none",outcome:"Safety first"}],
+      [clarify("washer","My washing machine is noisy"),option("washer","Only during the spin cycle",{continue:true}),reject("I want a sofa repaired",{continue:true,message:"repaired"}),clarify("electrician","Fan"),option("electrician","Making noise",{continue:true}),option("purifier","Install a new water purifier",{continue:true})],
+      [clarify("pest","Pest control"),option("pest","Kitchen",{continue:true}),clarify("carpenter","Carpenter installation"),reject("Ceiling mounting",{continue:true}),clarify("cleaning","Clean my bathroom"),reject("Bathroom only",{continue:true})]
+    ];
+    const batch=Number(process.env.HUB_DISCOVERY_INTENT_BATCH||"1");
+    if(!Number.isInteger(batch)||batch<1||batch>groups.length)throw Error("Invalid intent batch");
+    cases.splice(0,cases.length,...(live?groups[batch-1]:groups.flat()));
+  }
   let failed=0;
   for(const c of cases){
-    await evaluate("document.querySelector('#reset').click()");
+    if(!c.continue)await evaluate("document.querySelector('#reset').click()");
     const n=await evaluate("window.discoveryEvidence.length");
     await evaluate("document.querySelector('#message').value="+JSON.stringify(c.prompt)+";document.querySelector('#form').requestSubmit()");
     for(let i=0;i<240;i++){
@@ -52,8 +69,10 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
     }
     const a=await evaluate("window.discoveryEvidence["+n+"] || null");
     const expectedMode=c.tool==="none"?"safety":live?"groq":"offline";
-    const pass=!!a&&a.status===200&&a.category===c.category&&a.tool===c.tool&&a.outcome===c.outcome&&a.mode===expectedMode&&a.evidenceCount===0;
-    console.log("DISCOVERY EVIDENCE",JSON.stringify({case:c.category,expected:c.tool,passed:pass,...a}));
+    const card=await evaluate("document.querySelector('#thread .hub-answer:last-child')?.innerText || ''");
+    const hasCTA=await evaluate("[...document.querySelectorAll('#thread .hub-answer:last-child button')].some(b=>b.textContent==='View service')");
+    const pass=!!a&&a.status===200&&a.category===c.category&&a.tool===c.tool&&a.outcome===c.outcome&&a.mode===expectedMode&&a.evidenceCount===0&&(!c.message||a.message?.includes(c.message))&&hasCTA===(c.tool==="get_service_options")&&card.includes(c.outcome);
+    console.log("DISCOVERY EVIDENCE",JSON.stringify({case:c.prompt,expected:{category:c.category,tool:c.tool,outcome:c.outcome},passed:pass,hasCTA,...a}));
     if(!pass)failed++;
     if(pass&&c.prompt==="kitchen tap is leaking")await capture("tap-discovery-"+expectedMode,"mobile","#thread .hub-answer:last-child");
     if(pass&&c.prompt==="I need someone to install a fan")await capture("fan-discovery-"+expectedMode,"mobile","#thread .hub-answer:last-child");

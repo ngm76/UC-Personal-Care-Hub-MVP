@@ -18,7 +18,7 @@ from workflow import Strict
 Category = Literal["washer", "purifier", "ac", "cleaning", "pest", "women_grooming", "women_spa", "men_grooming", "men_massage", "electrician", "plumber", "carpenter", "painting", "waterproofing", "wall_panels", "unknown", "other"]
 FAMILY_OPTIONS = {entry["id"]: entry for entry in json.loads((Path(__file__).parent / "frontend" / "family-catalogue.json").read_text(encoding="utf-8"))}
 Signal = Literal["noise", "low_flow", "leak", "failure", "installation", "recurrence", "coverage",
-                 "resolved", "maintenance", "history", "hazard", "unclear", "spin", "preferences", "unknown_part", "service_request", "scope_unknown", "cleaning_task", "unsupported_repair", "unsupported_task", "multiple_tasks", "fan_context", "tap_context", "odor"]
+                 "resolved", "maintenance", "history", "hazard", "unclear", "spin", "preferences", "unknown_part", "service_request", "scope_unknown", "cleaning_task", "unsupported_repair", "unsupported_task", "multiple_tasks", "fan_context", "tap_context", "odor", "odor_location"]
 Part = Literal["bearing", "filter", "pump", "motor", "unknown"]
 Action = Literal["check_warranty_conditions", "get_service_options", "get_service_history",
                  "get_maintenance_guidance", "get_customer_preferences", "clarify", "monitor", "abstain"]
@@ -173,9 +173,23 @@ def decide(d, plan, records, as_of):
         return "Clarification needed", "Do you need a whole-home deep clean or bathroom-only work? The current reference option is for a whole home; do not book it for an isolated bathroom without confirming scope.", [], ["Home deep cleaning", "Bathroom only"]
     if d.category == "carpenter" and "scope_unknown" in d.signals:
         return "Clarification needed", "Is this a wall-mounted shelf, or ceiling mounting or other work? Only the wall shelf example is in the reference catalogue.", [], ["Wall shelf installation", "Ceiling mounting", "Other work"]
+    if d.category == "ac":
+        return "Clarification needed", "Is the AC not cooling or showing another fault, or do you only need cleaning? The available AC reference is a fault assessment.", [], ["AC not cooling", "AC making noise", "Cleaning only"]
+    if d.category == "cleaning":
+        return "Clarification needed", "Which area needs cleaning? The verified reference is a whole-home deep clean; a specific item or room may need a different service.", [], []
+    if d.category == "carpenter":
+        return "Clarification needed", "What would you like mounted or repaired? The verified example is a wall shelf installation.", [], ["Wall shelf installation", "Other work"]
+    if d.category in ("women_spa", "men_massage"):
+        return "Clarification needed", "Are you looking for a relaxation massage? The available reference is not a medical or therapeutic assessment.", [], []
+    if d.category in ("women_grooming", "men_grooming"):
+        return "Clarification needed", "What grooming service do you want? I can only suggest a verified match for the specific work.", [], []
+    if d.category in ("painting", "waterproofing", "wall_panels"):
+        return "Clarification needed", "Which wall or area needs attention, and what outcome do you want? The reference is a consultation, not a confirmed installation or repair.", [], []
     if d.category not in ("washer", "purifier"):
-        return "Clarification needed", "What specific work do you need? The reference catalogue does not establish a match for this request yet. You can also browse services.", [], []
+        return "Clarification needed", "What specific work do you need? I don't have a verified match yet.", [], []
     if "odor" in d.signals:
+        if "odor_location" in d.signals:
+            return "Clarification needed", "Does the smell persist after following the manufacturer's routine care instructions, or has it gone away? There is no need to arrange a visit if it has resolved.", [], ["Persistent smell", "Smell is gone", "Only routine cleaning"]
         return "Clarification needed", "Is the smell coming from the washing machine drum or drainage, and does it persist? Check the manufacturer's care instructions before arranging a visit.", [], ["Drum smells", "Drain smells", "Persistent smell", "Smell is gone"]
     if "noise" in d.signals:
         if d.category == "washer":

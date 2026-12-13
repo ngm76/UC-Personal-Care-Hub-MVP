@@ -154,17 +154,18 @@ function interpretHub(text,prior){
   const found=categoryOf(text);
   // Resolve requested work separately from the mentioned object. No raw text leaves this parser.
   const actionText=text.toLowerCase();
-  const cleanTask=/\b(?:clean(?:s|ed|ing)?|wash(?:es|ed|ing)?|wipe|dust(?:ing)?|descal(?:e|ing)|scrub|saniti[sz]e|remove (?:the )?(?:stains?|dust|grease))\b/i.test(actionText.replace(/\bwashing machines?\b/g,"washer"));
+  const requestedText=actionText.replace(/\b(?:after|since|following|despite)\s+(?:the\s+)?(?:cleaning|being cleaned|washing|a clean)\b/g,"").replace(/\bwashing machines?\b/g,"washer");
+  const cleanTask=/\b(?:clean(?:s|ing)?|wash(?:es|ing)?|wipe|dust(?:ing)?|descal(?:e|ing)|scrub|saniti[sz]e|remove (?:the )?(?:stains?|dust|grease))\b/i.test(requestedText)||/\b(?:want|need|needs|like)\b.*\b(?:cleaned|washed|dusted)\b/i.test(requestedText);
   const specificClean=/\b(?:fans?|chimneys?|taps?|faucets?|sinks?|sofas?|couches?|upholstery|curtains?|carpets?|mattress(?:es)?|ovens?|fridges?|refrigerators?|washers?|washing machines?|purifiers?|filters?|ac|air conditioners?)\b/i.test(actionText);
   const wholeHome=/\b(?:whole|entire|full)[ -]?(?:home|house|flat|apartment)\b|\b(?:home|house|apartment|flat) (?:deep )?clean(?:ing)?\b|\bdeep clean\b.*\b(?:home|house|flat|apartment)\b|\bclean (?:my|the) (?:home|house|flat|apartment)\b/i.test(actionText);
-  const repairTask=/\b(?:fix|repair|mend|restore|broken|faulty)\b/i.test(actionText);
+  const repairTask=/\b(?:fix(?:ed|ing)?|repair(?:ed|ing|s)?|mend(?:ed|ing)?|restore(?:d)?|broken|faulty)\b/i.test(actionText);
   const unsupportedObject=/\b(?:sofas?|couches?|upholstery|chimneys?|dishwashers?|ovens?|fridges?|refrigerators?|dryers?|microwaves?|televisions?|tv|laptops?|phones?)\b/i.test(actionText);
   const fan=/\bfans?\b/i.test(actionText),tap=/\b(?:taps?|faucets?)\b/i.test(actionText);
   const odor=/\b(?:smells?|odou?r|musty|stink(?:s|ing)?|mildew)\b/i.test(actionText);
-  const explicitNew=found!=="unknown"||unsupportedObject||specificClean;
+  const explicitNew=found!=="unknown"||unsupportedObject||(specificClean&&cleanTask);
   const contextualPrior=prior?.waiting||prior?.profile||prior?.signals?.includes("history");
   // An unrelated new message must not silently inherit the previous service.
-  const followup=contextualPrior && (/warranty|coverage|covered|history|last.*visit|last.*service|care guidance|maintenance|preferences|recorded parts/i.test(text)||prior?.waiting&&/^(?:only during.*|during.*|when.*|bearing|filter|pump|motor|i don.t know which part|not sure which part|installation|performance issue|it has stopped|it returned after repair|working fine|no noise|ceiling mounting|other work|bathroom only|other area|beard only|kitchen|bathroom|cleaning only|dusting only|just cleaning|drum smells|drain smells|persistent smell|smell is gone|it smells bad|making noise|install it|leaking|dripping|blocked drain)[.!?]?$/i.test(text.trim()));
+  const followup=contextualPrior && (/warranty|coverage|covered|history|last.*visit|last.*service|care guidance|maintenance|preferences|recorded parts/i.test(text)||prior?.waiting&&/^(?:only during.*|during.*|when.*|bearing|filter|pump|motor|i don.t know which part|not sure which part|installation|performance issue|it has stopped|it returned after repair|working fine|no noise|ceiling mounting|other work|bathroom only|other area|beard only|kitchen|bathroom|cleaning only|dusting only|just cleaning|only routine cleaning|just needs cleaning|it needs cleaning|just clean it|drum smells|drain smells|persistent smell|it still smells|smell is gone|it smells bad|making noise|install it|leaking|dripping|blocked drain|low flow)[.!?]?$/i.test(text.trim()));
   const category=found==="unknown"&&!explicitNew&&followup?prior?.category||"unknown":found;
   const detected=familyMatches(text);
 
@@ -179,21 +180,20 @@ function interpretHub(text,prior){
   const response=(category,signals)=>({category,signals,component:"unknown"});
   // A resolved symptom is not demand. Safety above always wins.
   const negatedResolved=/not working (normally|fine)|not resolved|still (noisy|leaking)|stopped working/i.test(text);
-  if(!negatedResolved&&(signals.includes("resolved")||/\b(?:smell|noise|leak|issue) (?:is gone|has gone|went away)\b/i.test(text)))return response(familyCategorySupported(category)?category:familyCategorySupported(prior?.category)?prior.category:"unknown",["resolved"]);
+  if(!negatedResolved&&(signals.includes("resolved")||/\b(?:smell|noise|leak|issue) (?:is gone|has gone|went away)\b|\bstopped making (?:noise|that sound)\b|\b(?:no (?:professional|service|repair) (?:is )?(?:needed|required)|do not need (?:a )?(?:service|repair))\b/i.test(text)))return response(familyCategorySupported(category)?category:familyCategorySupported(prior?.category)?prior.category:"unknown",["resolved"]);
   const independentFault=/\b(?:leak(?:s|ing)?|drip(?:s|ping)?|not cooling|not working|broken|sparks?|rattl(?:e|ing|es)|noisy|noise)\b/i.test(text);
   // Multiple independent tasks need separation rather than an unrelated bundle.
   if(cleanTask&&independentFault&&/\b(?:and|also|plus)\b/i.test(text))return response("unknown",["multiple_tasks"]);
   if(cleanTask&&specificClean&&!wholeHome)return response("other",["cleaning_task"]);
   if(cleanTask&&specificClean&&wholeHome)return response("unknown",["multiple_tasks"]);
-  if(prior?.waiting&&/^(?:cleaning only|dusting only|just cleaning)[.!?]?$/i.test(text.trim()))return response("other",["cleaning_task"]);
+  if(prior?.waiting&&/^(?:cleaning only|dusting only|just cleaning|only routine cleaning|just needs cleaning|it needs cleaning|just clean it)[.!?]?$/i.test(text.trim()))return response("other",["cleaning_task"]);
   if(unsupportedObject)return response("other",[repairTask?"unsupported_repair":"unsupported_task"]);
   if(detected.length>1)return response("unknown",["multiple_tasks"]);
-  if(category==="washer"&&odor&&!signals.some(s=>["coverage","recurrence","history","installation"].includes(s))){
-    if(/persistent|keeps|still|drain smells/i.test(text))return response("washer",["odor","service_request"]);
+  if(category==="washer"&&(odor||prior?.waiting&&prior.signals.includes("odor")&&followup)&&!signals.some(s=>["coverage","recurrence","history","installation"].includes(s))){
+    const persistent=/\b(?:persistent|keeps|still|continues|won.t go away)\b/i.test(text);
+    if(persistent)return response("washer",["odor","service_request"]);
+    if(/drum smells|drain smells/i.test(text))return response("washer",["odor","odor_location"]);
     return response("washer",["odor"]);
-  }
-  if(prior?.waiting&&prior.signals.includes("odor")&&category==="washer"){
-    if(/persistent smell|drum smells|drain smells/i.test(text))return response("washer",["odor","service_request"]);
   }
   if(category==="electrician"&&fan)signals.push("fan_context");
   if(category==="plumber"&&tap)signals.push("tap_context");
