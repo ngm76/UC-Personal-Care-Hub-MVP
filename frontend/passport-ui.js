@@ -58,7 +58,7 @@
       else content.removeAttribute("aria-labelledby");
       const existing=content.querySelector('button[onclick="closeInAppModal()"] svg');
       if(existing){existing.closest("button").classList.add("icon-action");existing.closest("button").setAttribute("aria-label","Close dialog");}
-      else {const close=document.createElement("button");close.type="button";close.className="sheet-close icon-action";close.setAttribute("aria-label","Close dialog");close.textContent="×";close.onclick=closeInAppModal;content.prepend(close);}
+      else {const toolbar=document.createElement("div");toolbar.className="sheet-tools";const close=document.createElement("button");close.type="button";close.className="sheet-close icon-action";close.setAttribute("aria-label","Close dialog");close.textContent="×";close.onclick=closeInAppModal;toolbar.append(close);content.prepend(toolbar);}
       backdrop.classList.remove('hidden');
       content.scrollTop=0;
       document.body.classList.add("sheet-open");

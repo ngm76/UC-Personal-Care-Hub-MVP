@@ -75,3 +75,5 @@ Use consented synthetic task observations and existing customer testing rubric, 
 ## Final usability correction (execution pending)
 
 F01–F18 implementation retained; simplified care navigation, compact history, optional detailed reports, single preference selection with editable preview, stable care-item renaming, valid future dates and electrical fan consultation routing. New fan cases and consent/date/rename/browser assertions are committed, not yet end-to-end verified. F19 customer observation and F20 production exclusions unchanged. No new catalogue SKU, provider payload field or retention metric.
+
+Direct JavaScript function verification of checkpoint 4d320a7: 19 assertions passed (four electrical fan phrasings, hazard and bare-fan routing, tap/purifier controls, date validity and exclusion, distinct legacy display names without mutation, preference category isolation and all 15 report fixtures). These are direct function checks with stubbed browser globals, not HTTP/browser/Groq or visual acceptance. Full regression, current screenshot review and optional free-tier live fan verification remain pending.

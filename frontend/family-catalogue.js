@@ -255,8 +255,8 @@ function familyReport(booking){
   const next=document.createElement("section");next.className="report-panel";
   if(visit.warranty!=="Not documented.")next.append(familyParagraph("Recorded warranty terms · "+visit.warranty));
   next.append(familyParagraph("Follow-up guidance"),familyParagraph(visit.guidance));
-  if(visit.warranty==="Not documented."&&option.kind!=="personal")details.append(familyParagraph("Warranty terms were not documented."));
-  details.append(familyParagraph("No scheduled maintenance interval documented."));body.append(next,panel);
+  if(visit.warranty==="Not documented."&&option.kind!=="personal")panel.append(familyParagraph("Warranty terms were not documented."));
+  panel.append(familyParagraph("No scheduled maintenance interval documented."));body.append(next,panel);
   if(saved){body.append(familyButton("View saved history",()=>navigateTo("history",saved.id)));}
   else {
     const label=document.createElement("label"),select=document.createElement("select");
@@ -301,5 +301,8 @@ document.addEventListener("DOMContentLoaded",async()=>{
       const mark=node("i","");mark.className="round purple";mark.append(icon(visual[i]));
       btn.replaceChildren(mark,node("strong",name));root.append(btn);
     });
+    // Refresh legacy display labels once the source catalogue has loaded.
+    renderHubOverview();
+    if(!$id("care").hidden && ["centre","history"].includes(state.activeScreen))render();
   }catch{root.textContent="Service catalogue unavailable. Reload the page to retry.";}
 });

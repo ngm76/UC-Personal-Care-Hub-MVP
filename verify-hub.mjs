@@ -16,7 +16,7 @@ export async function verifyHub({evaluate,waitFor,capture,cdp,origin,live=false}
   await fill("extWork","Customer recorded a hose adjustment.");await fill("extProvider","Manufacturer");
   await click("#inAppModalContent button[type='submit']");
   await waitFor("state.appliances[state.selectedApplianceId].records.length===2");
-  await go("care");await click(`button[onclick="navigateTo('history','${id}')"]`);await waitFor("state.activeScreen==='history'");await click(`button[onclick="editHubPlan('${id}')"]`);
+  await go("care");await click(`#appRoot button[onclick="navigateTo('history','${id}')"]`);await waitFor("state.activeScreen==='history'");await click(`button[onclick="editHubPlan('${id}')"]`);
   await fill("hubReminder","2027-02-15");await fill("hubPlanDate","2027-02-20");
   assert.equal(await evaluate("!!document.querySelector('#hubPro')"),true,"A source-labelled demo professional must remain selectable alongside an external record");
   await click("#hubPro");
