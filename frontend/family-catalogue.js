@@ -117,7 +117,7 @@ function familyPreview(option,installation,context={}){
       const requested=proBox?.checked&&p?.records.some(r=>r.details?.reference===p.preferredPro)?p.preferredPro:"";
       familyBooking={id:crypto.randomUUID(),option,installation,stage:"confirmed",profileId:p?.id||"",preferences:prefs.filter(b=>b.checked&&applicablePreferences(option).includes(b.value)).map(b=>b.value),preferredPro:requested,planDate:futureCareDate(p?.planDate)?p.planDate:""};
       familyConfirmed();
-    }),familyButton("Cancel preview",()=>openFamilyOption(option.id,installation,{profileId:select.value,preferences:prefs.filter(b=>b.checked).map(b=>b.value),preferredPro:proBox?.checked?state.appliances[select.value]?.preferredPro:""})));
+    }),familyButton("Back to service details",()=>openFamilyOption(option.id,installation,{profileId:select.value,preferences:prefs.filter(b=>b.checked).map(b=>b.value),preferredPro:proBox?.checked?state.appliances[select.value]?.preferredPro:""})));
   familyModal("Demonstration booking",body,"2 of 4 · Review booking");
 }
 function familyConfirmed(){

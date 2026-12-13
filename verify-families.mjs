@@ -32,7 +32,7 @@ export async function verifyFamilies({evaluate,waitFor,capture,cdp,origin}){
     await clickText(modal,title);
     await clickText(modal,"Preview demonstration booking");
     if(id==="ac"){
-      await clickText(modal,"Cancel preview");
+      await clickText(modal,"Back to service details");
       assert.equal(await visits(),count);
       await clickText(modal,"Preview demonstration booking");
     }

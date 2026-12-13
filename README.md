@@ -60,3 +60,7 @@ The final visual pass also adds labelled external record fields, conditionally h
 ## Final functional connections
 
 For a separate offline run, set HUB_VERIFY_CARE_CONNECTIONS=1, HUB_LIVE_ENABLED=0, HUB_VERIFY_LIVE=0, then run node verify.mjs. Reset HUB_VERIFY_CARE_CONNECTIONS=0 for the full suite. The same integrated fixture is included in full offline verification. It exercises a shelf service recommendation, booking, fictional report, voluntary save and care guidance, customer dates, optional preferences, preferred professional, same-item repeat demo, explicit history and unconfirmed recovery, clear plan and category isolation. No live model calls, production metric events or real bookings are created.
+
+## Final usability verification
+
+The full offline browser regression now exercises compact history and menus, readable unique care-item names, rename without changing record identity, past-date rejection, preference carry-forward and professional opt-in across mobile widths. The separate discovery suite covers 25 offline scenarios. Set `HUB_VERIFY_DISCOVERY=1` and `HUB_DISCOVERY_FAN_ONLY=1` to run four fan requests plus a deterministic hazard test; only the four non-hazard turns can call Groq if live flags are enabled. Stop on provider failure and do not repeat accepted calls or exceed free-tier allowance. Reset both flags to `0` for the full suite. Actual screenshots require manual review; generated fixture reports are fictional.

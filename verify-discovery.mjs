@@ -27,7 +27,14 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
   const resume=process.env.HUB_DISCOVERY_RESUME==="1";
   if(resume && !live)throw Error("Resume applies only to the targeted live batch.");
   const cases=(live?direct.slice(resume?3:0,6):direct).map(([category,prompt])=>({category,prompt,tool:"get_service_options",outcome:"Possible service option"}));
-  if(!live)cases.push(
+  const fanOnly=process.env.HUB_DISCOVERY_FAN_ONLY==="1";
+  const fanCases=[
+    ...["I need someone to install a fan","My fan is making noise","Could someone fit my new fan?","The fan rattles when it runs"].map(prompt=>({category:"electrician",prompt,tool:"get_service_options",outcome:"Possible service option"})),
+    {category:"unknown",prompt:"My fan is sparking",tool:"none",outcome:"Safety first"}
+  ];
+  if(fanOnly)cases.splice(0,cases.length,...fanCases);
+  else if(!live)cases.push(...fanCases);
+  if(!live&&!fanOnly)cases.push(
     {category:"plumber",prompt:"Kitchen tap",tool:"clarify",outcome:"Clarification needed"},
     {category:"pest",prompt:"Pest control",tool:"clarify",outcome:"Clarification needed"},
     {category:"men_grooming",prompt:"Beard trim",tool:"clarify",outcome:"Clarification needed"},
@@ -49,6 +56,7 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
     console.log("DISCOVERY EVIDENCE",JSON.stringify({case:c.category,expected:c.tool,passed:pass,...a}));
     if(!pass)failed++;
     if(pass&&c.prompt==="kitchen tap is leaking")await capture("tap-discovery-"+expectedMode,"mobile","#thread .hub-answer:last-child");
+    if(pass&&c.prompt==="I need someone to install a fan")await capture("fan-discovery-"+expectedMode,"mobile","#thread .hub-answer:last-child");
     if(!a||[429,503].includes(a.status))throw Error("Provider or rate limit; stopping without retry");
   }
   assert.equal(failed,0,"Discovery scenarios failed");

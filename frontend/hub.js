@@ -42,14 +42,31 @@ function saveWasherReport(){
   }
   navigateTo("history",profile.id);
 }
-function careName(p){
-  // Hide only the exact legacy generated suffix, never a user-selected name.
-  const pattern=/ · [a-f0-9]{8}$/i;
+function generatedCareBase(p){
   const option=familyOptions.find(o=>o.id===p.category);
-  const isGenerated=pattern.test(p.name)&&p.records.some(r=>p.name.endsWith(" · "+r.id.slice(0,8)));
-  return isGenerated&&(!option||p.name.startsWith(option.title+" · "))?p.name.replace(pattern,""):p.name;
+  const suffix=/ · [a-f0-9]{8}$/i.test(p.name);
+  const isGenerated=suffix&&(option?p.name.replace(/ · [a-f0-9]{8}$/i,"")===option.title:p.records.some(r=>p.name.endsWith(" · "+r.id.slice(0,8))));
+  return isGenerated?p.name.replace(/ · [a-f0-9]{8}$/i,""):"";
 }
-function futureCareDate(value,asOf=today()){return typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&value>=asOf;}
+function careName(p){
+  const base=generatedCareBase(p);
+  if(!base)return p.name;
+  // Keep legacy demo labels unique; preserve immutable item and visit IDs.
+  const profiles=Object.values(state.appliances);
+  const reserved=new Set(profiles.filter(item=>!generatedCareBase(item)).map(item=>item.name.toLowerCase()));
+  for(const item of profiles.filter(generatedCareBase).sort((a,b)=>a.id.localeCompare(b.id))){
+    const root=generatedCareBase(item);let label=root,n=2;
+    while(reserved.has(label.toLowerCase()))label=root+" "+n++;
+    if(item.id===p.id)return label;
+    reserved.add(label.toLowerCase());
+  }
+  return base;
+}
+function futureCareDate(value,asOf=today()){
+  if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value<asOf)return false;
+  const d=new Date(value+"T00:00:00Z");
+  return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value;
+}
 function upcomingDates(p,asOf=today()){return [p.reminder,p.planDate].filter(v=>futureCareDate(v,asOf)).sort();}
 function upcomingProfiles(profiles){return profiles.filter(p=>upcomingDates(p).length).sort((a,b)=>upcomingDates(a)[0].localeCompare(upcomingDates(b)[0]));}
 function careKind(p){return p.kind||familyOptions.find(o=>o.id===(p.category||categoryOf(p.name)))?.kind||"asset";}
@@ -177,8 +194,8 @@ async function sendHubTurn(text){
   const omitHistory=hubConversation?.skipHistory && hubConversation.category===request.category;
   const active=omitHistory||!historyIntent?null:profiles.find(p=>p.id===hubConversation?.profile);
   if(profiles.length && !active && historyIntent && !omitHistory && !request.signals.includes("hazard")){
-    bubble("Care assistant","Choose the saved care item to use, or continue without history.");choices([]);
-    for(const p of profiles){const b=node("button",careName(p));b.onclick=()=>{hubConversation={...request,profile:p.id};sendHubTurn(text);};$id("quick").append(b);}const skip=node("button","Continue without history");skip.onclick=()=>{hubConversation={...request,skipHistory:true};sendHubTurn(text);};$id("quick").append(skip);return;
+    bubble("Care assistant","Choose a care item to use its latest eight or fewer visits, or continue without history.");choices([]);
+    for(const p of profiles){const b=node("button",careName(p));b.onclick=()=>{hubConversation={...request,profile:p.id,ids:p.records.slice(0,8).map(r=>r.id)};sendHubTurn(text);};$id("quick").append(b);}const skip=node("button","Continue without history");skip.onclick=()=>{hubConversation={...request,skipHistory:true};sendHubTurn(text);};$id("quick").append(skip);return;
   }
   const ids=active && active.id===hubConversation?.profile?hubConversation?.ids:null;
   const records=(active?.records||[]).filter(r=>!ids||ids.includes(r.id)).slice(0,8);

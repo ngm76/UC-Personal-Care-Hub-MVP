@@ -22,6 +22,11 @@ export async function verifyVisualJourney({evaluate,waitFor,capture,cdp,origin})
   const shot=async(name,selector)=>{
     for(const width of ["small","mobile","large","desktop"]){
       await capture("visual-"+name,width,selector);
+      assert.equal(await evaluate("document.querySelector('.academic').textContent"),"Concept Preview");
+      assert.equal(await evaluate("!!document.querySelector('footer a[href=\"#evaluator\"]')"),false);
+      if(name==="04-ask-ai"||name==="05-recommendation"){
+        assert.ok(await evaluate("(()=>{const t=document.querySelector('#message'),s=document.querySelector('#send'),a=t.getBoundingClientRect(),b=s.getBoundingClientRect();return getComputedStyle(t).resize==='none'&&Math.abs(a.bottom-b.bottom)<2&&b.width>=43.5&&a.right<=b.left;})()"),"Composer alignment "+width);
+      }
       const visibility=await evaluate("(()=>{const el=document.querySelector('#inAppModalBackdrop');return {closed:el.classList.contains('hidden'),display:getComputedStyle(el).display,boxes:el.getClientRects().length};})()");
       assert.equal(visibility.display==="none",visibility.closed,"Backdrop display must match dialog state: "+name+" "+width);
       if(visibility.closed)assert.equal(visibility.boxes,0,"Closed backdrop must have no layout boxes");
@@ -57,6 +62,8 @@ export async function verifyVisualJourney({evaluate,waitFor,capture,cdp,origin})
   await text(modal,"Review digital report");await shot("08-report");
   await text(modal,"Confirm and save report");await waitFor("state.activeScreen==='history'");
   await shot("10-saved-service");
+  await text("#appRoot button","View report");await shot("10d-report-detail");await click("#inAppModalContent [aria-label='Close dialog']");
+  await click("summary[aria-label='More record actions']");await shot("10e-record-menu");
   await shot("10c-history-assistant","#appRoot button[onclick*=\"navigateTo('assistant'\"]");
   await text("#appRoot button","Edit");await shot("10b-edit");await text("#inAppModalContent button","Cancel");
   await text("#appRoot button","Plan care");await shot("12-reminder");
@@ -64,10 +71,10 @@ export async function verifyVisualJourney({evaluate,waitFor,capture,cdp,origin})
   await text("#inAppModalContent button","Save plan");
   await go("#home");await shot("01b-home-with-saved-care");
   await evaluate("document.querySelector('#homeSaved button').click()");await waitFor("state.activeScreen==='history'");
-  await text("#appRoot button","Plan care");await text("#inAppModalContent button","Close");
+  await text("#appRoot button","Plan care");await click("#inAppModalContent [aria-label='Close dialog']");
   assert.ok(await sheetClosed(),"Closing plan must remove the rendered backdrop");
   await go("#care");await waitFor("state.activeScreen==='centre'");await shot("09-my-care");
-  await text("#appRoot button","Add external record");
+  await text("#appRoot button","+ Add");await shot("09b-add-menu");await text("#inAppModalContent button","Add external record");
   await evaluate("document.querySelector('#externalNotes').value='Kitchen tap assessed by local technician.'");
   await text("#inAppModalContent button","Create editable draft");await shot("11-external-form");
   assert.equal(await evaluate("document.querySelector('#extComponentBlock').hidden"),true);
