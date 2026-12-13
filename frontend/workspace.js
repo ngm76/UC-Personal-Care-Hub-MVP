@@ -109,15 +109,7 @@ function start(text,submit) {
   if(submit) sendTurn(text); else {message.value=text; syncComposer(); message.focus();}
 }
 $("#discover").onsubmit=e=>{e.preventDefault(); const text=$("#discovery").value.trim(); if(text) start(text,true);};
-const examples=window.workspace.examples;
-for(const [label,caption,image,color,index] of [
-  ["Repairs","Appliances and faults","repair","peach",1],["Cleaning","Surfaces and rooms","clean","",2],["Installation","Fittings and fixtures","install","purple",0]
-]) {
-  const btn=node("button",""); btn.className="service";
-  const mark=node("i",""); mark.className="round "+color; mark.append(icon(image));
-  const copy=node("span",""); copy.append(node("strong",label),node("small",caption));
-  btn.append(mark,copy,icon("chevron")); btn.onclick=()=>start(examples[index].request,false); $("#services").append(btn);
-}
+
 function resultCard(answer) {
   const b=answer.brief;
   $("#answerTitle").textContent=answer.cards[0].title; $("#category").textContent=b.category;

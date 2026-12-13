@@ -96,7 +96,7 @@ try {
       await writeFile(path.join(process.env.CARE_SCREENSHOTS,screen+"-"+size+".png"),Buffer.from(data,"base64"));
     }
   }
-  await waitFor("document.readyState==='complete' && document.querySelectorAll('.service').length===3");
+  await waitFor("document.readyState==='complete' && document.querySelectorAll('#familyServices .family-tile').length===6 && !document.querySelector('#services')");
   if(process.env.HUB_VERIFY_COMPOSER==="1"){
     if(liveCheck)throw Error("Composer checks are offline only");
     await verifyComposer({evaluate,waitFor,capture,cdp,origin});
@@ -123,7 +123,7 @@ try {
     await cdp("Browser.close",{}).catch(()=>{});socket.close();
   }else{
   await cdp("Page.navigate",{url:origin});
-  await waitFor("document.readyState==='complete' && document.querySelectorAll('.service').length===3");
+  await waitFor("document.readyState==='complete' && document.querySelectorAll('#familyServices .family-tile').length===6 && !document.querySelector('#services')");
   for(const size of Object.keys(sizes)) await capture("home",size);
   await evaluate("document.querySelector('nav a[href=\"#care\"]').click()");
   await waitFor("document.querySelector('#appRoot')?.textContent.includes('Your home and personal care')");
@@ -134,7 +134,7 @@ try {
     console.log("PASS integrated care workflow at "+size);
   }
   await cdp("Page.navigate",{url:origin});
-  await waitFor("document.querySelectorAll('.service').length===3");
+  await waitFor("document.querySelectorAll('#familyServices .family-tile').length===6 && !document.querySelector('#services')");
   const request="I need a curtain track installed on the ceiling.";
   await evaluate(`document.querySelector("#discovery").value=${JSON.stringify(request)};document.querySelector("#discover").requestSubmit()`);
   await waitFor("document.querySelectorAll('#quick button').length>0");
@@ -172,12 +172,13 @@ try {
   assert.equal(await evaluate("document.querySelectorAll('#thread .you').length"),0);
   await evaluate("location.hash='home'");
   await waitFor("!document.querySelector('#home').hidden");
-  for(const topic of ["Repairs","Cleaning","Installation"]) {
-    await evaluate(`[...document.querySelectorAll('.service')].find(b=>b.textContent.includes('${topic}')).click()`);
-    await waitFor("!document.querySelector('#ask').hidden");
-    assert.ok((await evaluate("document.querySelector('#message').value")).length>8);
+  // The old example tiles have been removed from Home. Exercise the same
+  // three example requests through the real public Home discovery form.
+  assert.equal(await evaluate("document.querySelector('#services')===null && !document.querySelector('#home').innerText.includes('More discovery examples')"),true);
+  for(const [topic,exampleIndex] of [["Repairs",1],["Cleaning",2],["Installation",0]]) {
+    await evaluate("document.querySelector('#discovery').value=window.workspace.examples["+exampleIndex+"].request;document.querySelector('#discover').requestSubmit()");
+    await waitFor("!document.querySelector('#ask').hidden && !busy && document.querySelectorAll('#thread .you').length>0");
     if(topic==="Repairs") {
-      await evaluate("document.querySelector('#form').requestSubmit()");
       await waitFor("document.querySelector('#quick button')?.textContent==='Only during the spin cycle'");
       await capture("washer-follow-up","mobile");
       await evaluate("document.querySelector('#quick button').click()");
