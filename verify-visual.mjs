@@ -5,6 +5,14 @@ export async function verifyVisualJourney({evaluate,waitFor,capture,cdp,origin})
   await cdp("Page.navigate",{url:origin});
   await waitFor("document.readyState==='complete' && familyOptions.length===15");
   const click=selector=>evaluate("document.querySelector("+JSON.stringify(selector)+").click()");
+  const pointerClick=async expression=>{
+    const point=await evaluate("(()=>{const el="+expression+";if(!el)throw Error('Missing pointer target');el.scrollIntoView({block:'center'});const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,hit=document.elementFromPoint(x,y);return {x,y,reachable:!!hit&&(hit===el||el.contains(hit)),hit:hit?.id||hit?.className||hit?.tagName};})()");
+    assert.ok(point.reachable,"Pointer target is covered: "+JSON.stringify(point));
+    await cdp("Input.dispatchMouseEvent",{type:"mousePressed",x:point.x,y:point.y,button:"left",clickCount:1});
+    await cdp("Input.dispatchMouseEvent",{type:"mouseReleased",x:point.x,y:point.y,button:"left",clickCount:1});
+  };
+  const sheetClosed=()=>evaluate("document.querySelector('#inAppModalBackdrop').classList.contains('hidden') && getComputedStyle(document.querySelector('#inAppModalBackdrop')).display==='none'");
+  assert.ok(await sheetClosed(),"Closed backdrop must not render on initial page load");
   const text=async(selector,label)=>{
     const expr="[...document.querySelectorAll("+JSON.stringify(selector)+")].find(b=>b.textContent.trim()==="+JSON.stringify(label)+")";
     await waitFor("!!("+expr+")");await evaluate("("+expr+").click()");
@@ -14,6 +22,9 @@ export async function verifyVisualJourney({evaluate,waitFor,capture,cdp,origin})
   const shot=async(name,selector)=>{
     for(const width of ["small","mobile","large","desktop"]){
       await capture("visual-"+name,width,selector);
+      const visibility=await evaluate("(()=>{const el=document.querySelector('#inAppModalBackdrop');return {closed:el.classList.contains('hidden'),display:getComputedStyle(el).display,boxes:el.getClientRects().length};})()");
+      assert.equal(visibility.display==="none",visibility.closed,"Backdrop display must match dialog state: "+name+" "+width);
+      if(visibility.closed)assert.equal(visibility.boxes,0,"Closed backdrop must have no layout boxes");
       const issues=await evaluate("("+function(){
         const sheet=document.querySelector("#inAppModalBackdrop");
         const root=!sheet.classList.contains("hidden")?document.querySelector("#inAppModalContent"):document.querySelector(".page:not([hidden])");
@@ -27,9 +38,12 @@ export async function verifyVisualJourney({evaluate,waitFor,capture,cdp,origin})
     }
   };
   await shot("01-home");
-  await text("#familyServices button","Electrician, plumber & carpenter");await shot("02-categories");
+  await pointerClick("[...document.querySelectorAll('#familyServices button')].find(b=>b.textContent.trim()==='Electrician, plumber & carpenter')");
+  await waitFor("!document.querySelector('#inAppModalBackdrop').classList.contains('hidden')");
+  await shot("02-categories");
   await text(modal,"Plumber consultation");await shot("03-service-details");
-  await click("#inAppModalContent [aria-label='Close dialog']");
+  await pointerClick("document.querySelector('#inAppModalContent [aria-label=\"Close dialog\"]')"); 
+  assert.ok(await sheetClosed(),"Close must remove the backdrop from pointer hit testing");
   await go("#ask");
   await evaluate("document.querySelector('#message').value='Kitchen tap';document.querySelector('#form').requestSubmit()");
   await waitFor("!busy && !!document.querySelector('.hub-answer')");await shot("04-ask-ai");
@@ -51,7 +65,7 @@ export async function verifyVisualJourney({evaluate,waitFor,capture,cdp,origin})
   await go("#home");await shot("01b-home-with-saved-care");
   await evaluate("document.querySelector('#homeSaved button').click()");await waitFor("state.activeScreen==='history'");
   await text("#appRoot button","Plan care");await text("#inAppModalContent button","Close");
-  assert.equal(await evaluate("document.querySelector('#inAppModalBackdrop').classList.contains('hidden')"),true);
+  assert.ok(await sheetClosed(),"Closing plan must remove the rendered backdrop");
   await go("#care");await waitFor("state.activeScreen==='centre'");await shot("09-my-care");
   await text("#appRoot button","Add external record");
   await evaluate("document.querySelector('#externalNotes').value='Kitchen tap assessed by local technician.'");
