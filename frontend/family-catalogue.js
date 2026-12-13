@@ -23,7 +23,7 @@ function familyMatches(text){
 function familyCategorySupported(id){return ["washer","purifier",...Object.keys(familyPatterns)].includes(id);}
 function explicitFamilyRequest(category,text){
   const tests={
-    ac:/\brepair\b|not cooling|isn.t cooling|stopped cooling|no cooling|blowing warm air|not working|fault|noise|noisy/i,
+    ac:/\brepair\b|not cooling|isn.t cooling|stopped cooling|no longer cooling|no cooling|blowing warm air|not working|fault|noise|noisy/i,
     cleaning:/deep clean|home clean|apartment clean|clean (my|the) (home|house|flat)/i,
     pest:/pest control|cockroach|roaches|pest|bed bugs/i,
     women_grooming:/threading|eyebrow/i,
