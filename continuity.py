@@ -172,8 +172,10 @@ def decide(d, plan, records, as_of):
         if "unsupported_repair" in d.signals:
             return "Outside this catalogue", f"I understand you need the {subject} repaired. I don't have a verified repair option for it here. Check with a provider that handles this specific work before booking anything.", [], []
         if "haircut_context" in d.signals:
-            return "Outside this catalogue", "The reference lists a haircut for men, not the requested haircut. Check the relevant salon service and home availability with the provider.", [], []
+            return "Outside this catalogue", "The reference lists a haircut for men, not a verified match for the requested haircut. Check the relevant salon service and home availability with the provider.", [], []
         if "bathroom_context" in d.signals:
+            if "odor" in d.signals:
+                return "Outside this catalogue", "The bathroom odour source is still uncertain. I don't have a verified service match for it here. Ask a suitable provider to confirm the source and scope before arranging work; don't book a whole-home clean just to investigate a smell.", [], []
             return "Outside this catalogue", "I don't have a verified mould or specialist bathroom service here. Confirm the cause and exact work with a suitable provider before booking.", [], []
         return "Outside this catalogue", "I don't have a verified service match for that specific request in this catalogue. Confirm the work with an appropriate provider before booking.", [], []
     if "multiple_tasks" in d.signals:

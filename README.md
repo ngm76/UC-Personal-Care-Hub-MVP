@@ -74,3 +74,5 @@ Set `HUB_VERIFY_CONVERSATION=1` with the live flags off, then run `node verify.m
 
 ## Release-blocker regression (continuity-v4)
 Intent batches 11–15 cover soil/stain descriptors, negation, historical repair, bathroom-odor follow-ups, haircut scope and compound tasks. Run the offline intent-only suite first, then live batches individually if within free-tier limits (maximum six turns per batch; no automatic retries). Curtain installation remains explicitly offline and is tested in the conversation suite. Main must not be overwritten: it has two additional supporting-document commits.
+
+The latest intent-only fixture has 85 cases (15 live batches). Batch 15 also checks cleaning declined and unresolved bathroom-odour clarification. Actual live verification must be executed with a configured server-side key; direct parser checks are not a live benchmark.
