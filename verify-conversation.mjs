@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 export async function verifyConversation({evaluate,waitFor,capture,cdp,origin,live}){
   await cdp("Page.navigate",{url:origin+"#ask"});
-  await waitFor("document.readyState==='complete' && familyOptions.length===15");
+  await waitFor("document.readyState==='complete' && familyOptions.length===32");
   await evaluate("("+function(){
     window.chatEvidence=[];
     const old=window.fetch;
@@ -55,7 +55,7 @@ export async function verifyConversation({evaluate,waitFor,capture,cdp,origin,li
   await ask("Can I just clean it instead?",{path:"turn",kind:"recommendation",mode:"mock",fragment:"not a match"});
   // Intent switch must not reuse the curtain session.
   await ask("My fan is making noise",hub("electrician","get_service_options","Possible service option"));
-  await ask("Can I just clean it instead?",hub("other","abstain","Outside this catalogue",{fragment:"clean the fan"}));
+  await ask("Can I just clean it instead?",hub("fan_cleaning","get_service_options","Possible service option",{fragment:"Ceiling fan cleaning"}));
   await ask("Actually it is making noise",hub("electrician","get_service_options","Possible service option"));
   await ask("How much will it cost?",hub("electrician","abstain","Scope needs confirmation"));
   await ask("Install a new water purifier",hub("purifier","get_service_options","Possible service option"));
@@ -69,7 +69,7 @@ export async function verifyConversation({evaluate,waitFor,capture,cdp,origin,li
   await ask("Only during the spin cycle",hub("washer","get_service_options","Possible service option"));
   await ask("The noise came back",hub("washer","check_warranty_conditions","Coverage unknown"));
   await ask("Fan",hub("electrician","clarify","Clarification needed"));
-  await ask("Cleaning only",hub("other","abstain","Outside this catalogue",{fragment:"clean the fan"}));
+  await ask("Cleaning only",hub("fan_cleaning","get_service_options","Possible service option",{fragment:"Ceiling fan cleaning"}));
   await ask("How much will it cost?",hub("other","abstain","Scope needs confirmation"));
   await ask("My fan is sparking",hub("unknown","none","Safety first",{mode:"safety"}));
   // History consent and warranty follow-up using actual saved fictional report.

@@ -150,7 +150,38 @@ function renderHubOverview(){
       if(box.checked)data.personalCarePreferences.push(box.value);});renderHubOverview();
   });
 }
+// The existing bounded interpreter supplies intent and safety/negation signals.
+ // Match verified local catalogue entries by task + object, not an object keyword.
 function interpretHub(text,prior){
+  const base=interpretHubLegacy(text,prior);
+  const sig=base.signals, s=text.trim();
+  if(sig.some(v=>["hazard","resolved","multiple_tasks","coverage","history","maintenance","recurrence","preferences","scope_question"].includes(v)))return base;
+  if(/\b(?:medical|injur\w*|pregnan\w*|allerg\w*|diagnos\w*|pain relief)\b/i.test(s))return base;
+  const negated=/\b(?:no need (?:for|to)|don.t need|doesn.t need|do not need|not asking for|not for|not needed|not required)\b/i.test(s);
+  const taskCleaning=!negated&&(sig.includes("cleaning_task")||base.category==="cleaning"&&sig.includes("scope_unknown")||/\b(?:dirty|filthy|dusty|greasy|grimy|stain(?:s|ed)?|clean(?:ed|ing)?|wash(?:ed|ing)?|scrub(?:bed|bing)?|wipe|dusting)\b/i.test(s)&&!/\b(?:after|since|following|despite)\s+(?:the\s+)?(?:cleaning|being cleaned|washing|a clean)\b/i.test(s)&&!sig.some(v=>["noise","failure","leak","installation"].includes(v)));
+  const historical=/\b(?:was|were|had been|got) (?:\w+ )?(?:repaired|serviced|fixed)\b/i.test(s);
+  const taskRepair=!historical&&(sig.some(v=>["failure","noise","leak","unsupported_repair"].includes(v))||/\b(?:repair|fix|broken|fault|not working)\b/i.test(s));
+  const taskInstall=/\b(?:install\w*|fit(?:ted|ting)?|mount\w*|replace\w*)\b/i.test(s);
+  const haircut=/\b(?:haircut|hair cut)\b/i.test(s)||prior?.signals?.includes("haircut_context")&&/^(?:for women|women|female|ladies)[.!?]?$/i.test(s);
+  const eligible={cleaning:taskCleaning,repair:taskRepair,installation:taskInstall,grooming:true,haircut};
+  const referential=/^(?:cleaning only|routine cleaning|bathroom only|just cleaning|only routine cleaning|clean it|for women|women|female|ladies)[.!?]?$/i.test(s)||/\b(?:it|that)\b.*\b(?:instead|clean|repair|fix)\b|\bclean\b.*\b(?:it|that)\b/i.test(s);
+  const candidates=familyOptions.filter(o=>{
+    const m=o.match;if(!m||!eligible[m.action])return false;
+    if(m.exclude_pattern&&new RegExp(m.exclude_pattern,"i").test(s))return false;
+    const object=new RegExp(m.object_pattern,"i").test(s);
+    const context=referential&&((m.context&&((prior?.signals||[]).includes(m.context)||sig.includes(m.context)))||prior?.category===o.id||o.id==="bathroom_cleaning"&&prior?.category==="cleaning"&&/bathroom only/i.test(s));
+    return object||context;
+  });
+  // No silent choice between multiple distinct service tasks. Specific item
+  // exclusions on the broad room entries prevent unrequested packages.
+  if(candidates.length>1)return {category:"unknown",signals:["multiple_tasks"],component:"unknown"};
+  if(candidates.length===1){
+    const o=candidates[0];
+    return {category:o.id,signals:["service_request",...(o.match.context?[o.match.context]:[])],component:"unknown"};
+  }
+  return base;
+}
+function interpretHubLegacy(text,prior){
   const base=interpretHubBase(text,prior);
   if(!prior||base.signals.includes("hazard")||base.signals.includes("multiple_tasks"))return base;
   const s=text.trim(), found=categoryOf(s);
@@ -168,8 +199,8 @@ function interpretHub(text,prior){
   if(/^(?:no longer needed|not needed anymore|no service needed|it is fine now|it works now|it is resolved|it is working fine|it stopped making noise)[.!?]?$/i.test(s))return {category:familyCategorySupported(inferred)?inferred:"unknown",signals:["resolved"],component:"unknown"};
   // Keep history and warranty questions on the active service; consent is still
   // checked independently by sendHubTurn before any visit is attached.
-  if(familyCategorySupported(inferred)&&base.category==="unknown"&&/\b(?:warranty|coverage|covered|history|last.*visit|last.*service|care guidance|maintenance|recorded parts)\b/i.test(s)){
-    return {...base,category:inferred,component:base.component!=="unknown"?base.component:(prior.component||"unknown")};
+  if(familyCategorySupported(prior.category)&&base.category==="unknown"&&/\b(?:warranty|coverage|covered|history|last.*visit|last.*service|care guidance|maintenance|recorded parts)\b/i.test(s)){
+    return {...base,category:prior.category,component:base.component!=="unknown"?base.component:(prior.component||"unknown")};
   }
   const referredFault=/\b(?:it|that|this)\b.*\b(?:noise|noisy|rattl\w*|squeak\w*|leak\w*|drip\w*|not working|broken|repair|fix|install\w*)\b/i.test(s)||/\b(?:noise|leak|fault|issue)\b.*\b(?:came back|returned|again)\b/i.test(s);
   if(referredFault&&familyCategorySupported(inferred)&&!/no longer|stopped|not needed|working fine|warranty|coverage/i.test(s)){
@@ -335,7 +366,8 @@ async function sendHubTurn(text){
     const brief=node("button","Review service brief");brief.className="light secondary-brief";brief.onclick=()=>{setBrief([["Request",text],["Next step",a.message],...supporting.map(r=>[r.date||"Undated visit",r.source+" · "+r.workPerformed])]);$id("brief").showModal();};
     if(a.outcome==="Possible service option"){
       const preview=node("button","View service");preview.className="primary";
-      preview.onclick=()=>openFamilyOption(request.category,request.signals.includes("installation"));card.append(preview);
+      const option=familyOptions.find(o=>o.id===a.service_id&&o.id===request.category);
+      if(option){preview.onclick=()=>openFamilyOption(option.id,request.signals.includes("installation"));card.append(preview);}
     }
     card.append(brief);
     $id("thread").append(card);choices(a.choices);message.value="";statusLine.textContent="";revealReply(card);

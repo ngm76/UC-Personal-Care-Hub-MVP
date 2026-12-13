@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 // Seventh case must bypass the provider. No real customer data.
 export async function verifyLiveFamilies({evaluate,waitFor,capture,cdp,origin}){
   await cdp("Page.navigate",{url:origin});
-  await waitFor("document.readyState==='complete' && familyOptions.length===15");
+  await waitFor("document.readyState==='complete' && familyOptions.length===32");
   await evaluate("("+function(){
     window.liveFamilyEvidence=[];
     const original=window.fetch;

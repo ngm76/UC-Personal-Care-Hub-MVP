@@ -78,3 +78,6 @@ Intent batches 11–15 cover soil/stain descriptors, negation, historical repair
 The latest intent-only fixture has 85 cases (15 live batches). Batch 15 also checks cleaning declined and unresolved bathroom-odour clarification. Actual live verification must be executed with a configured server-side key; direct parser checks are not a live benchmark.
 
 Offline discovery verification submits at most 45 scenarios per batch and pauses 61 seconds before continuing the same browser session. This respects the unchanged server-side 50/minute limit. Successful responses must identify continuity-v4; a stale server fails explicitly. No automatic retries or additional live calls.
+
+## Verified local catalogue snapshot
+32 source-referenced entries across six existing families. Added distinct service IDs and task/object matching for common cleaning, appliance service, grooming and repair/installation requests. The snapshot is representative, not live UC inventory. No price, availability or warranty claim. The server returns the validated service ID for the card; raw text stays local. New visit fixtures retain unknowns. Full browser and live tests pending.

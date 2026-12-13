@@ -14,7 +14,7 @@ export async function verifyFamilies({evaluate,waitFor,capture,cdp,origin}){
   const modal="#familyBody button";
   const visits=()=>evaluate('Object.values(state.appliances).flatMap(p=>p.records).length');
   await cdp("Page.navigate",{url:origin});
-  await waitFor("document.readyState==='complete' && familyOptions.length===15 && document.querySelectorAll('#familyServices button').length===6");
+  await waitFor("document.readyState==='complete' && familyOptions.length===32 && document.querySelectorAll('#familyServices button').length===6");
   await go("#home");
   await capture("families-home","mobile");
   const cases=[
@@ -109,12 +109,17 @@ export async function verifyFamilies({evaluate,waitFor,capture,cdp,origin}){
   await ask("I want to repaint my bedroom","Possible service option",2);
   assert.equal(await evaluate("hubConversation.category"),"painting");
   assert.equal(await evaluate("!!hubConversation.profile"),false);
-  await ask("Clean my bathroom","Clarification needed",3);
-  await clickText("#quick button","Bathroom only");
-  await waitFor("!busy && document.querySelectorAll('#thread .hub-answer').length===4");
-  assert.match(await evaluate("document.querySelector('#thread .hub-answer:last-child').innerText"),/Outside this catalogue/);
+  await ask("Clean my bathroom","Possible service option",3);
+  assert.equal(await evaluate("hubConversation.category"),"bathroom_cleaning");
+  await clickText("#thread button","View service");
+  assert.match(await evaluate("document.querySelector('#inAppModalContent').innerText"),/Intense bathroom cleaning/);
+  await clickText("#familyBody button","Preview demonstration booking");
+  await clickText("#familyBody button","Confirm demonstration");
+  await clickText("#familyBody button","Simulate completed visit");
+  await clickText("#familyBody button","Review digital report");
+  await clickText("#familyBody button","Leave without saving");
   await cdp("Page.reload",{});
-  await waitFor("document.readyState==='complete' && familyOptions.length===15");
+  await waitFor("document.readyState==='complete' && familyOptions.length===32");
   assert.equal(await visits(),count+7);
   await go("#care");
   await capture("families-saved","desktop");

@@ -15,14 +15,14 @@ from pydantic import Field, field_validator
 from providers import ProviderHTTPError, completion
 from workflow import Strict
 
-Category = Literal["washer", "purifier", "ac", "cleaning", "pest", "women_grooming", "women_spa", "men_grooming", "men_massage", "electrician", "plumber", "carpenter", "painting", "waterproofing", "wall_panels", "unknown", "other"]
+Category = Literal["washer", "purifier", "ac", "cleaning", "pest", "women_grooming", "women_spa", "men_grooming", "men_massage", "electrician", "plumber", "carpenter", "painting", "waterproofing", "wall_panels", "bathroom_cleaning", "fan_cleaning", "exhaust_cleaning", "sofa_cleaning", "kitchen_cleaning", "chimney_cleaning", "chimney_repair", "ac_service", "washer_service", "mattress_cleaning", "women_haircut", "beard_trim", "fan_install", "fan_repair", "tap_repair", "curtain_rod", "waxing", "unknown", "other"]
 FAMILY_OPTIONS = {entry["id"]: entry for entry in json.loads((Path(__file__).parent / "frontend" / "family-catalogue.json").read_text(encoding="utf-8"))}
 Signal = Literal["noise", "low_flow", "leak", "failure", "installation", "recurrence", "coverage",
                  "resolved", "maintenance", "history", "hazard", "unclear", "spin", "preferences", "unknown_part", "service_request", "scope_unknown", "cleaning_task", "unsupported_repair", "unsupported_task", "multiple_tasks", "fan_context", "tap_context", "odor", "odor_location", "chimney_context", "sofa_context", "ac_context", "washer_context", "purifier_context", "scope_question", "bathroom_context", "haircut_context"]
 Part = Literal["bearing", "filter", "pump", "motor", "unknown"]
 Action = Literal["check_warranty_conditions", "get_service_options", "get_service_history",
                  "get_maintenance_guidance", "get_customer_preferences", "clarify", "monitor", "abstain"]
-PROMPT_VERSION = "continuity-v4"
+PROMPT_VERSION = "continuity-v5"
 CATALOGUE = {
     ("washer", False): "Washing machine fault assessment",
     ("washer", True): "Washing machine installation enquiry",
@@ -78,6 +78,7 @@ class Answer(Strict):
     model: str = ""
     prompt_version: str = PROMPT_VERSION
     tokens: int | None = None
+    service_id: str | None = None
 
 
 def allowed_tools(d, records):
@@ -168,16 +169,16 @@ def decide(d, plan, records, as_of):
                 scope = "Confirm installation scope, mounting or fitting requirements, materials, price and local availability with the provider."
             return "Scope needs confirmation", f"The related option is {option['title']}. {scope} This catalogue does not establish those details or reserve a visit.", [], []
         if "cleaning_task" in d.signals:
-            return "Outside this catalogue", f"If you're looking to clean the {subject}, I don't have a verified standalone cleaning option for that work here. Confirm the exact scope with the provider; you don't need to book a repair or whole-home clean just for this.", [], []
+            return "Outside this catalogue", f"If you're looking to clean the {subject}, this MVP snapshot has not verified an exact standalone option for that scope. Check the current UC catalogue or an appropriate provider; you don't need to book repair or a whole-home clean just for this.", [], []
         if "unsupported_repair" in d.signals:
             return "Outside this catalogue", f"I understand you need the {subject} repaired. I don't have a verified repair option for it here. Check with a provider that handles this specific work before booking anything.", [], []
         if "haircut_context" in d.signals:
-            return "Outside this catalogue", "The reference lists a haircut for men, not a verified match for the requested haircut. Check the relevant salon service and home availability with the provider.", [], []
+            return "Outside this catalogue", "The snapshot contains men's and women's haircut options; the requested variant is not confirmed. Check the relevant salon service and home availability with the provider.", [], []
         if "bathroom_context" in d.signals:
             if "odor" in d.signals:
                 return "Outside this catalogue", "The bathroom odour source is still uncertain. I don't have a verified service match for it here. Ask a suitable provider to confirm the source and scope before arranging work; don't book a whole-home clean just to investigate a smell.", [], []
             return "Outside this catalogue", "I don't have a verified mould or specialist bathroom service here. Confirm the cause and exact work with a suitable provider before booking.", [], []
-        return "Outside this catalogue", "I don't have a verified service match for that specific request in this catalogue. Confirm the work with an appropriate provider before booking.", [], []
+        return "Outside this catalogue", "This MVP snapshot does not establish a matching service for that request. Urban Company may offer other options; check its current catalogue and confirm scope before booking.", [], []
     if "multiple_tasks" in d.signals:
         return "Clarification needed", "There may be more than one task in your request. Which specific item and work should we look at first?", [], []
     if "bathroom_context" in d.signals and "odor" in d.signals:
@@ -195,11 +196,11 @@ def decide(d, plan, records, as_of):
     if d.category == "pest" and "scope_unknown" in d.signals:
         return "Clarification needed", "Is the pest issue in the kitchen or bathroom? The reference option covers those areas; other treatments are not established.", [], ["Kitchen pest control", "Bathroom pest control", "Other area"]
     if d.category == "men_grooming" and "haircut_context" in d.signals:
-        return "Clarification needed", "I understand you want a haircut. The reference option is a haircut for men; is that the service you mean? Home availability needs confirmation.", [], ["For men", "For women", "Another haircut"]
+        return "Clarification needed", "I understand you want a haircut. Which service do you need: haircut for men or haircut for women? Confirm local home availability before booking.", [], ["For men", "For women", "Another haircut"]
     if d.category == "men_grooming" and "scope_unknown" in d.signals:
         return "Clarification needed", "Do you need a haircut or beard-only grooming? Only the haircut option is established here.", [], ["Haircut for men", "Beard only"]
     if d.category == "cleaning" and "scope_unknown" in d.signals:
-        return "Clarification needed", "Is this limited to the bathroom, or are you asking about a whole-home clean? I don't have a verified bathroom-only option. No need to book a whole-home service for a single room.", [], ["Home deep cleaning", "Bathroom only"]
+        return "Clarification needed", "Do you need a bathroom-only clean or a whole-home clean? Both are listed in the local snapshot; choose only the area you need.", [], ["Home deep cleaning", "Bathroom only"]
     if d.category == "carpenter" and "scope_unknown" in d.signals:
         return "Clarification needed", "Is this a wall-mounted shelf, or ceiling mounting or other work? Only the wall shelf example is in the reference catalogue.", [], ["Wall shelf installation", "Ceiling mounting", "Other work"]
     if d.category == "ac":
@@ -237,7 +238,7 @@ async def advise(d: RequestData, live: bool):
     def answer(values, tool, mode, model="", tokens=None):
         outcome, message, evidence, choices = values
         return Answer(outcome=outcome,message=message,evidence=evidence,choices=choices,tool=tool,
-                      mode=mode,model=model,tokens=tokens)
+                      mode=mode,model=model,tokens=tokens,service_id=d.category if tool=="get_service_options" and d.category in FAMILY_OPTIONS else None)
     if "hazard" in d.signals:
         return answer(("Safety first","Stop the activity and keep away from the hazard. Seek qualified help; contact local emergency services if there is immediate danger.",[],[]),"none","safety")
     allowed = allowed_tools(d, records)

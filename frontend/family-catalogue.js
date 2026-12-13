@@ -20,7 +20,7 @@ function familyMatches(text){
   if(/purifier|reverse osmosis|\bro\b/i.test(text))matches.push("purifier");
   return matches;
 }
-function familyCategorySupported(id){return ["washer","purifier",...Object.keys(familyPatterns)].includes(id);}
+function familyCategorySupported(id){return ["washer","purifier",...Object.keys(familyPatterns)].includes(id)||familyOptions.some(o=>o.id===id);}
 function explicitFamilyRequest(category,text){
   const tests={
     ac:/\brepair\b|not cooling|isn.t cooling|stopped cooling|no longer cooling|no cooling|blowing warm air|not working|fault|noise|noisy/i,
@@ -59,7 +59,7 @@ function familyGroup(name){
 }
 function compatibleProfiles(id){return Object.values(state.appliances).filter(p=>(p.category||categoryOf(p.name))===id);}
 function applicablePreferences(option){
-  const personal=["women_grooming","women_spa","men_grooming","men_massage"].includes(option.id);
+  const personal=option.kind==="personal";
   return ["Morning","Afternoon","Explain options first",...(personal?["Fragrance-free products"]:[])].filter(v=>state.personalCarePreferences.includes(v));
 }
 function preferenceChoices(option,body,selected=[]){
@@ -77,7 +77,7 @@ async function openFamilyOption(id,installation=false,context={}){
   const option=familyOptions.find(x=>x.id===id);if(!option){showToast("No matching reference option.");return;}
   const body=document.createElement("div"),source=document.createElement("a");
   source.href=option.url;source.target="_blank";source.rel="noopener noreferrer";source.textContent="UC listing reference · "+option.city+" · checked "+option.checked;
-  const reference=document.createElement("details"),referenceTitle=document.createElement("summary");referenceTitle.textContent="Service reference and limits";reference.append(referenceTitle,familyParagraph(option.scope_basis),source);
+  const reference=document.createElement("details"),referenceTitle=document.createElement("summary");referenceTitle.textContent="Service reference and limits";reference.append(referenceTitle,familyParagraph(option.scope_basis),...option.supported_tasks.map(v=>familyParagraph("Supported scope · "+v)),...option.exclusions.map(v=>familyParagraph("Limits · "+v)),source);
   body.append(familyParagraph(option.scope),reference);
   const prefs=preferenceChoices(option,body,context.preferences||[]);
   if(fromPlan)body.append(familyParagraph("Care item: "+careName(fromPlan)+(futureCareDate(fromPlan.planDate)?" · tentative date "+fromPlan.planDate:"")));
@@ -234,7 +234,7 @@ const demoVisitFixtures={
   ]
 };
 function demoVisit(booking){
-  const option=booking.option,fixture=demoVisitFixtures[option.id],personal=option.kind==="personal";
+  const option=booking.option,fixture=demoVisitFixtures[option.id]||["Fictional visit for "+option.title+"; actual service work is not documented.","Illustrative selected scope only; condition and outcome not recorded.","Not documented.","Review the service record if a genuine need arises; no interval or repeat visit is implied."],personal=option.kind==="personal";
   const scopeOnly=booking.installation&&["washer","purifier"].includes(option.id);
   const [work,finding,materials,guidance]=scopeOnly?["Installation scope assessed; installation not completed.","Model and site requirements not confirmed.","No parts fitted.","Confirm installation scope with the provider if still needed."]:fixture;
   const warranty=option.id==="carpenter"&&!scopeOnly?"Illustrative demo workmanship follow-up: shelf mounting only; original provider review required. No expiry documented. Not UC terms.":"Not documented.";

@@ -4,7 +4,7 @@ import continuity as hub
 
 class FamilyCatalogueTests(unittest.IsolatedAsyncioTestCase):
     async def test_catalogue_and_direct_requests(self):
-        self.assertEqual(len(hub.FAMILY_OPTIONS), 15)
+        self.assertEqual(len(hub.FAMILY_OPTIONS), 32)
         self.assertEqual(len({e["family"] for e in hub.FAMILY_OPTIONS.values()}), 6)
         for category, entry in hub.FAMILY_OPTIONS.items():
             with self.subTest(category=category):
@@ -40,7 +40,7 @@ class FamilyCatalogueTests(unittest.IsolatedAsyncioTestCase):
             ("other",["cleaning_task","sofa_context"],"abstain","clean the sofa"),
             ("other",["cleaning_task","bathroom_context"],"abstain","clean the bathroom"),
             ("unknown",["bathroom_context","odor"],"clarify","drain or toilet"),
-            ("men_grooming",["scope_unknown","haircut_context"],"clarify","reference option is a haircut for men"),
+            ("men_grooming",["scope_unknown","haircut_context"],"clarify","haircut for men or haircut for women"),
             ("other",["unsupported_task","haircut_context"],"abstain","home availability"),
             ("purifier",["history"],"get_service_history","No saved visit was selected"),
             ("electrician",["failure","fan_context","service_request"],"get_service_options","Electrician consultation"),

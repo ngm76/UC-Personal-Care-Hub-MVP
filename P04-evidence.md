@@ -134,3 +134,6 @@ Final refinement: explicit decline of cleaning overrides a soil descriptor; a ba
 
 ### Local regression rate-limit observation
 User-provided PowerShell screenshot shows continuity-v3 offline responses and HTTP 429 on the 51st request (AC-filter cleaning); the bounded category and signals are correct but no decision response was returned. The application HTTP budget is 50 requests per rolling minute, independent of Groq. Updated discovery harness to pause 61 seconds after each 45 offline submissions and fail fast on a successful response from a stale prompt version. Existing application and provider limits remain unchanged. Latest full browser and live verification still pending.
+
+### Catalogue correction
+Official Delhi NCR listing audit found specific services absent from the original 15-entry snapshot. Expanded to 32 entries with supported tasks, exclusions, source type and URL. Matching uses local bounded intent and per-service task/object criteria; recommendations are grounded in the selected reference and carry a server-derived service ID to the existing demonstration flow. Existing service IDs and history remain intact; new services use separate IDs so unrelated history is never automatically attached. Direct source tests only; full regression/live verification pending. No main merge or deployment.
