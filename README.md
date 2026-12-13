@@ -102,3 +102,5 @@ The live request requires affirmative consent in its server schema. Urgent hazar
 
 ## Composer UI verification
 Set `HUB_VERIFY_COMPOSER=1`, `HUB_LIVE_ENABLED=0`, and `HUB_VERIFY_LIVE=0`, then run `node verify.mjs`. This targeted offline suite checks the single-border composer, disabled empty/processing send state, multiline expansion, focus, retry and post-recommendation accessibility at 360, 390 and 430px. Set `CARE_SCREENSHOTS` to capture screenshots for manual visual review. The semantic endpoint and catalogue are unchanged.
+
+Unsupported-service cards can link to a fixed official UC external reference (refrigerator, geyser, microwave or TV repair when the request explicitly matches the scope); otherwise they offer general catalogue browsing. This is local navigation, not a new booking option or model-generated URL. Verified 13 Dec 2026. No changes to semantic AI, local booking catalogue, history or provider calls.

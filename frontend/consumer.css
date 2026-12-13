@@ -104,3 +104,6 @@ textarea{resize:none}#ask .screen-heading h1{font-size:25px}.answer-mode{font-si
 #ask #form #send:focus-visible{outline:2px solid #7251b5;outline-offset:2px}
 #ask #form[aria-busy="true"] #send:disabled{cursor:wait}
 #ask #privacy{margin:7px 5px 0;line-height:1.4;font-size:11px;color:var(--muted)}
+
+/* Official external catalogue reference, distinct from the demo booking action. */
+#ask .catalogue-reference{border-top:1px solid var(--line);padding-top:12px;margin-top:12px;display:grid;gap:4px}#ask .catalogue-reference p{font-size:13px;line-height:1.45;margin:0;color:var(--muted)}#ask .catalogue-external-link{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:8px 10px;border:1px solid #d8d1e2;border-radius:12px;color:#5f4294;font-weight:600;font-size:14px;text-decoration:none;overflow-wrap:anywhere}#ask .catalogue-external-link:focus-visible{outline:2px solid #7251b5;outline-offset:2px}

@@ -39,6 +39,7 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
     {category:"pest",prompt:"Pest control",tool:"clarify",outcome:"Clarification needed"},
     {category:"beard_trim",prompt:"Beard trim",tool:"get_service_options",outcome:"Possible service option"},
     {category:"other",prompt:"Bed bugs",tool:"abstain",outcome:"Outside this catalogue"},
+    {category:"other",prompt:"fridge is making some noise",tool:"abstain",outcome:"Outside this catalogue",external:"https://www.urbancompany.com/near-me/fridge-repair-near-me"},
     {category:"unknown",prompt:"Smoke from my switchboard",tool:"none",outcome:"Safety first"}
   );
   if(process.env.HUB_DISCOVERY_INTENT_ONLY==="1"){
@@ -98,6 +99,14 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
     const pass=!!a&&a.status===200&&a.category===c.category&&a.tool===c.tool&&a.outcome===c.outcome&&a.mode===expectedMode&&a.evidenceCount===0&&(!c.message||a.message?.includes(c.message))&&hasCTA===(c.tool==="get_service_options")&&a.serviceId===(c.tool==="get_service_options"?c.category:null)&&card.includes(c.outcome);
     console.log("DISCOVERY EVIDENCE",JSON.stringify({case:c.prompt,expected:{category:c.category,tool:c.tool,outcome:c.outcome},passed:pass,hasCTA,...a}));
     if(!pass)failed++;
+    if(pass){
+      const external=await evaluate("(()=>{const a=document.querySelector('#thread .hub-answer:last-child .catalogue-external-link');return a?{href:a.href,target:a.target,rel:a.rel}:null;})()");
+      if(c.outcome==="Outside this catalogue"){
+        assert.ok(external&&external.href.startsWith("https://www.urbancompany.com/")&&external.target==="_blank"&&external.rel.includes("noreferrer"),"Missing safe external reference");
+        if(c.external)assert.equal(external.href,c.external);
+        if(c.prompt==="Bed bugs")assert.equal(external.href,"https://www.urbancompany.com/discovery");
+      }else assert.equal(external,null,"Unrequested external reference");
+    }
     // For new sourced options, verify the actual latest card opens exactly its
     // server-approved listing and demonstration preview. No real booking,
     // provider call or persistent record is created by these checks.

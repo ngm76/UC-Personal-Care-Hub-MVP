@@ -357,6 +357,37 @@ async function sendHubTurn(text){
   finally{busy=false;$id("send").disabled=false;keepComposerVisible();}
 }
 
+// External reference navigation only. These verified public pages are not
+// additional MVP booking entries, AI tools, or local availability claims.
+// URLs are fixed; never interpolate customer text or model output into them.
+const externalCatalogueReferences=[
+  {title:"Refrigerator repair",url:"https://www.urbancompany.com/near-me/fridge-repair-near-me",object:/\b(?:fridges?|refrigerators?|freezers?)\b/i},
+  {title:"Geyser service & repair",url:"https://www.urbancompany.com/near-me/geyser-repair-near-me",object:/\b(?:geysers?|water heaters?)\b/i},
+  {title:"Microwave repair",url:"https://www.urbancompany.com/near-me/microwave-repair-near-me",object:/\bmicrowaves?\b/i},
+  {title:"Television repair",url:"https://www.urbancompany.com/near-me/tv-repair-near-me",object:/\b(?:tvs?|televisions?)\b/i}
+];
+function catalogueReferenceFor(text,answer){
+  if(answer.tool!=="abstain"||answer.outcome!=="Outside this catalogue"||answer.service_id||answer.mode==="safety")return null;
+  // Discovery is a browse link, not an inferred repair recommendation.
+  const general={title:"Browse Urban Company catalogue",url:"https://www.urbancompany.com/discovery",specific:false};
+  if(immediateCareHazard(text))return null;
+  const matches=externalCatalogueReferences.filter(x=>x.object.test(text));
+  const fault=/\b(?:repair\w*|fix\w*|broken|fault\w*|nois\w*|buzz\w*|rattl\w*|hum\w*|leak\w*|not (?:working|cooling|heating|starting)|won.t (?:start|work|turn on)|doesn.t (?:work|cool|heat|turn on)|stopped working)\b/i.test(text);
+  const conflicting=/\b(?:clean\w*|dust\w*|dirty|stain\w*|install\w*|warranty|covered|not needed|no longer|no need|don.t need|do not need|not broken|not faulty|not making noise|works fine|working fine|works normally|working normally|no noise)\b/i.test(text);
+  if(matches.length!==1||!fault||conflicting)return general;
+  return {title:matches[0].title,url:matches[0].url,specific:true};
+}
+function appendCatalogueReference(card,text,answer){
+  const ref=catalogueReferenceFor(text,answer);
+  if(!ref)return;
+  const section=node("div","");section.className="catalogue-reference";
+  if(ref.specific)section.append(node("p","Related listing on Urban Company. Check service scope and availability for your location."));
+  else section.append(node("p","No exact external match confirmed. You can browse current offerings."));
+  const link=node("a",ref.specific?"View "+ref.title+" on Urban Company ↗":ref.title+" ↗");
+  link.href=ref.url;link.target="_blank";link.rel="noopener noreferrer";link.referrerPolicy="no-referrer";
+  link.className="catalogue-external-link";section.append(link);card.append(section);
+}
+
 function renderAdvisorReply(text,a,request,records){
     bubble("You",text);const card=node("article","");card.className="hub-card hub-answer";
     const mode=node("small",a.mode==="groq"?"Live AI":a.mode==="safety"?"Safety guidance":"Offline guidance");mode.className="answer-mode";card.append(mode);
@@ -383,6 +414,7 @@ function renderAdvisorReply(text,a,request,records){
       const option=familyOptions.find(o=>o.id===a.service_id&&o.id===request.category);
       if(option){preview.onclick=()=>openFamilyOption(option.id,request.signals.includes("installation"));card.append(preview);}
     }
+    appendCatalogueReference(card,text,a);
     card.append(brief);
     $id("thread").append(card);choices(a.choices);message.value="";statusLine.textContent="";revealReply(card);
 }
