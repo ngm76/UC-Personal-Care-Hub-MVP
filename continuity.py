@@ -158,7 +158,7 @@ def decide(d, plan, records, as_of):
         subjects = {"fan_context":"fan", "tap_context":"tap", "chimney_context":"kitchen chimney", "sofa_context":"sofa or upholstery", "ac_context":"AC", "washer_context":"washing machine", "purifier_context":"water purifier"}
         subject = next((label for signal, label in subjects.items() if signal in d.signals), "specific item")
         if "cleaning_task" in d.signals:
-            return "Outside this catalogue", f"You're looking to clean the {subject}. I don't have a verified standalone cleaning option for that work here. Confirm the exact scope with the provider; you don't need to book a repair or whole-home clean just for this.", [], []
+            return "Outside this catalogue", f"If you're looking to clean the {subject}, I don't have a verified standalone cleaning option for that work here. Confirm the exact scope with the provider; you don't need to book a repair or whole-home clean just for this.", [], []
         if "unsupported_repair" in d.signals:
             return "Outside this catalogue", f"I understand you need the {subject} repaired. I don't have a verified repair option for it here. Check with a provider that handles this specific work before booking anything.", [], []
         return "Outside this catalogue", "I don't have a verified service match for that specific request in this catalogue. Confirm the work with an appropriate provider before booking.", [], []

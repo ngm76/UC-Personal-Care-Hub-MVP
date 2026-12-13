@@ -30,8 +30,8 @@ function explicitFamilyRequest(category,text){
     women_spa:/massage|relaxation/i,
     men_grooming:/haircut|hair cut/i,
     men_massage:/massage/i,
-    electrician:/consultation|repair|fix|switchboard|not working|won.t work|broken|dead socket|\b(?:install|fit|mount|replace)\w*\b.*\bfan\b|\bfan\b.*(?:noise|noisy|rattl|buzz|hum|wobbl|install|fit|replace)/i,
-    plumber:/consultation|repair|fix|leak|drip|block|clog|overflow|won.t flush|not working|broken/i,
+    electrician:/consultation|repair|fix|switchboard|not working|won.t work|broken|dead socket|\b(?:install|fit|mount|replace)\w*\b.*\bfan\b|\bfan\b.*(?:noise|noisy|rattl|squeak|squeal|buzz|hum|wobbl|install|fit|replace)/i,
+    plumber:/consultation|repair|fix|leak|drip|block|clog|overflow|won.t flush|not working|broken|replac(?:e|ing|ement)/i,
     carpenter:/wall.*shelf|shelf.*wall/i,
     painting:/paint|repaint/i, waterproofing:/waterproof|wall seepage|damp wall/i,wall_panels:/wall panels?|statement wall/i
   };

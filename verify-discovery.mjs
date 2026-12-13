@@ -54,7 +54,9 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
       [clarify("washer","My washing machine is noisy"),option("washer","Only during the spin cycle",{continue:true}),reject("I want a sofa repaired",{continue:true,message:"repaired"}),clarify("electrician","Fan"),option("electrician","Making noise",{continue:true}),option("purifier","Install a new water purifier",{continue:true})],
       [clarify("pest","Pest control"),option("pest","Kitchen",{continue:true}),clarify("carpenter","Carpenter installation"),reject("Ceiling mounting",{continue:true}),clarify("cleaning","Clean my bathroom"),reject("Bathroom only",{continue:true})],
       [reject("My fan works fine but needs cleaning",{message:"clean the fan"}),clarify("unknown","My fan is working fine and my tap is leaking",{message:"one task"}),reject("Can you wash my sofa?"),reject("Clean just the kitchen"),clarify("washer","My washer has a bad smell"),option("washer","Persistent smell",{continue:true})],
-      [option("ac","My AC is no longer cooling"),clarify("unknown","Clean my fan and whole home including kitchen",{message:"one task"})]
+      [option("ac","My AC is no longer cooling"),clarify("unknown","Clean my fan and whole home including kitchen",{message:"one task"})],
+      [reject("Could you get my ceiling fan cleaned?",{message:"clean the fan"}),reject("The fan is dusty",{message:"clean the fan"}),reject("Clean my bathroom tap",{message:"clean the tap"}),monitor("washer","My washing machine has no smell now"),option("electrician","The fan is squeaking"),option("plumber","The tap needs replacing")],
+      [reject("Can you clean my AC filters?"),reject("My washing machine needs to be cleaned"),option("plumber","I need to repair my leaking tap"),option("electrician","The fan doesn't need cleaning, it needs repair"),reject("I want my sofa fixed",{message:"repaired"}),reject("I need my kitchen cleaned")]
     ];
     const batch=Number(process.env.HUB_DISCOVERY_INTENT_BATCH||"1");
     if(!Number.isInteger(batch)||batch<1||batch>groups.length)throw Error("Invalid intent batch");
