@@ -25,6 +25,7 @@ function icon(name) {
 }
 document.querySelectorAll("[data-icon]").forEach(el => el.prepend(icon(el.dataset.icon)));
 let careContext=null;
+let semanticConsent=false;
 let session=null, busy=false, pending=null, legacyTopic=null;
 function keepComposerVisible(){ $("#form").hidden=false; }
 function revealReply(latest){
@@ -248,7 +249,16 @@ async function sendTurn(text){
   try{const mode=await fetch((window.API_ORIGIN||"")+"/api/health",{cache:"no-store",signal:AbortSignal.timeout(5000)});if(!mode.ok)throw Error("Unable to confirm assistant mode.");live=(await mode.json()).continuity==="groq";}
   catch(err){statusLine.textContent="Could not confirm live assistant availability. Retry, or choose offline guidance.";pending={path:"dispatch",question:text};$("#retry").hidden=false;choices([]);const fallback=node("button","Use offline guidance");fallback.onclick=()=>sendHubTurn(text);$("#quick").append(fallback);return;}
   finally{busy=false;}
-  if(live&&!careContext){session=null;legacyTopic=null;$("#answer").hidden=true;sendSemanticTurn(text);return;}
+  if(live&&!careContext){
+    if(!semanticConsent){
+      statusLine.textContent="Live AI sends screened service descriptions and recent service-only context to Groq. Use fictional, non-sensitive details only.";
+      choices([]);
+      const approve=node("button","Send to live AI");approve.onclick=()=>{semanticConsent=true;session=null;legacyTopic=null;$("#answer").hidden=true;sendSemanticTurn(text);};
+      const offline=node("button","Use offline guidance");offline.onclick=()=>sendHubTurn(text);
+      $("#quick").append(approve,offline);return;
+    }
+    session=null;legacyTopic=null;$("#answer").hidden=true;sendSemanticTurn(text);return;
+  }
   if(interpretHub(text,null).signals.includes("hazard")){
     session=null;legacyTopic=null;careContext=null;resetHubConversation();$("#answer").hidden=true;$("#contextBar").hidden=true;sendHubTurn(text);return;
   }
@@ -272,7 +282,7 @@ async function sendTurn(text){
 }
 $("#form").onsubmit=e=>{e.preventDefault();sendTurn(message.value);};
 message.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("#form").requestSubmit();}};
-message.oninput=()=>{if(pending?.path==="turn"){pending=null;$("#retry").hidden=true;statusLine.textContent="";}};
+message.oninput=()=>{if(!semanticConsent&&[...$("#quick").querySelectorAll("button")].some(b=>b.textContent==="Send to live AI")){choices([]);statusLine.textContent="";}if(pending?.path==="turn"){pending=null;$("#retry").hidden=true;statusLine.textContent="";}};
 $("#retry").onclick=()=>{if(pending?.path==="dispatch")sendTurn(pending.question);else if(pending?.path==="semantic")sendSemanticTurn(pending.question,pending.options);else if(pending?.path==="hub")sendHubTurn(pending.question);else if(pending?.path==="care")sendCare(pending.question);else if(pending)transmit(pending.path,pending.payload);};
 $("#reset").onclick=()=>{reset();message.placeholder="Describe your request…";message.focus();};
 $("#copy").onclick=async()=>{try{await navigator.clipboard.writeText($("#summary").value);$("#copyStatus").textContent="Service brief copied.";}

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {setTimeout as delay} from "node:timers/promises";
 
 // Holdout cases not used to construct regexes. Never change the offline parser
 // to fit these examples; compare observed outcomes with predeclared labels.
@@ -51,8 +52,15 @@ export async function verifySemantic({evaluate,waitFor,capture,cdp,origin}){
       const offline=await fetch(origin+"/api/continuity",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...rules,visits:[],preference:"unspecified"})});
       assert.equal(offline.status,200);const before=await offline.json();
       offlinePrior={...rules,waiting:before.outcome==="Clarification needed"};
+      // Full catalogue prompts use more tokens than the old bounded route.
+      // Pace one call per rolling minute for free-plan verification; do not retry 429s.
+      if(providerCalls>0){console.log("Semantic verification: pacing next provider call within token window.");await delay(61000);}
       const pos=await evaluate("window.semanticEvidence.length");
       await evaluate("document.querySelector('#message').value="+JSON.stringify(text)+";document.querySelector('#form').requestSubmit()");
+      if(!await evaluate("semanticConsent")){
+        await waitFor("!![...document.querySelectorAll('#quick button')].find(b=>b.textContent==='Send to live AI')");
+        await evaluate("[...document.querySelectorAll('#quick button')].find(b=>b.textContent==='Send to live AI').click()");
+      }
       await waitFor("!busy && window.semanticEvidence.length>"+pos);
       const after=await evaluate("window.semanticEvidence["+pos+"]");
       if(after.status!==200)throw Error("Live provider or validation failure; no retry: "+JSON.stringify({status:after.status,detail:after.detail}));
@@ -65,7 +73,7 @@ export async function verifySemantic({evaluate,waitFor,capture,cdp,origin}){
       const card=await evaluate("document.querySelector('#thread .hub-answer:last-child')?.innerText||''");
       const cta=await evaluate("!![...document.querySelectorAll('#thread .hub-answer:last-child button')].find(b=>b.textContent==='View service')");
       assert.equal(cta,!!after.service_id);assert.ok(await evaluate("!document.querySelector('#form').hidden && !document.querySelector('#send').disabled"));
-      const trace=after.trace?{...after.trace,screened_input:{...after.trace.screened_input,catalogue:after.trace.screened_input.catalogue.map(o=>o.id)}}:null;
+      const trace=after.trace?{...after.trace,screened_input:{...after.trace.screened_input,catalogue:after.trace.screened_input.catalogue.map(o=>o[0])}}:null;
       console.log("SEMANTIC EVIDENCE",JSON.stringify({text,expected,offline:{tool:before.tool,service:before.service_id,pass:off,message:before.message},live:{tool:after.tool,service:after.service_id,pass:on,mode:after.mode,model:after.model,tokens:after.tokens,trace,card}}));
       if(on&&after.service_id){await evaluate("[...document.querySelectorAll('#thread .hub-answer:last-child button')].find(b=>b.textContent==='View service').click()");await waitFor("!document.querySelector('#inAppModalBackdrop').classList.contains('hidden')");assert.equal(await evaluate("document.querySelector('#inAppModalContent h2').textContent"),await evaluate("familyOptions.find(o=>o.id==="+JSON.stringify(after.service_id)+").title"));await evaluate("closeInAppModal()");}
     }

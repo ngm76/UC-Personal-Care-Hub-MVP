@@ -8,13 +8,13 @@ import semantic_advisor as sem
 
 class SemanticTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        core.live_requests.clear()
-        self.addCleanup(core.live_requests.clear)
+        core.live_requests.clear();sem.token_reservations.clear()
+        self.addCleanup(core.live_requests.clear);self.addCleanup(sem.token_reservations.clear)
         self.enterContext(patch.dict("os.environ",{"GROQ_API_KEY":"test-only"}))
 
     def plan(self, **kw):
         return {"tool":"get_service_options","category":"partial_home_cleaning","intent":"new_service","fit":"supported",
-                "work":"cleaning","component":"unknown","part_unknown":False,"question":"Which rooms need attention?"}|kw
+                "work":"cleaning","component":"unknown","part_unknown":False,"question":"Which rooms need attention?","focus":"","guidance":""}|kw
 
     async def test_model_selects_independent_category_and_tool(self):
         d=sem.SemanticRequest(description="The room where I sleep has become grimy",previous_category="electrician")
@@ -47,13 +47,16 @@ class SemanticTests(unittest.IsolatedAsyncioTestCase):
             a=await sem.semantic_advise(d,True)
             self.assertEqual(a.outcome,"Possible coverage");self.assertEqual(a.evidence,[visit.id]);self.assertIsNone(a.service_id)
             prompt=model.call_args.args[2];self.assertNotIn(visit.id,prompt);self.assertNotIn(visit.expires,prompt)
+            sem.token_reservations.clear()
             b=await sem.semantic_advise(d.model_copy(update={"selected_category":"purifier"}))
             self.assertEqual(b.outcome,"Coverage unknown");self.assertEqual(b.evidence,[])
+            sem.token_reservations.clear()
             c=await sem.semantic_advise(d.model_copy(update={"description":"It is noisy again"}))
             self.assertNotEqual(c.outcome,"Possible coverage")
     
     async def test_reject_wrong_scope_and_unknown_service(self):
         for p in (self.plan(category="invented"), self.plan(category="fan_cleaning",work="repair"), self.plan(intent="resolved")):
+            sem.token_reservations.clear()
             with patch("semantic_advisor.completion",return_value=(json.dumps(p),{})):
                 with self.assertRaises(HTTPException) as error:
                     await sem.semantic_advise(sem.SemanticRequest(description="Clean the room"))
@@ -64,3 +67,15 @@ class SemanticTests(unittest.IsolatedAsyncioTestCase):
         with patch("semantic_advisor.completion",return_value=(json.dumps(p),{})):
             a=await sem.semantic_advise(sem.SemanticRequest(description="Clean the room"))
             self.assertEqual(a.question,"");self.assertNotIn("999",a.message)
+
+    async def test_grounded_focus_and_contextual_guidance(self):
+        d=sem.SemanticRequest(description="My settee has grubby cushions")
+        p=self.plan(category="sofa_cleaning",focus="grubby cushions",guidance="Ask the provider whether fabric cleaning covers the cushions.")
+        with patch("semantic_advisor.completion",return_value=(json.dumps(p),{})):
+            a=await sem.semantic_advise(d,True)
+        self.assertIn("grubby cushions",a.message)
+        self.assertIn("Ask the provider whether",a.message)
+        self.assertEqual(a.trace["validated_focus"],"grubby cushions")
+        self.assertEqual(a.trace["retrieved_catalogue"]["id"],"sofa_cleaning")
+        self.assertEqual(sem.safe_guidance("Ask the provider whether repair is guaranteed."),"")
+        self.assertEqual(sem.safe_guidance("Replace the motor now."),"")

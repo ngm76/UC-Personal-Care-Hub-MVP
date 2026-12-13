@@ -427,7 +427,7 @@ async function sendSemanticTurn(text,{repeat=false,declined=false}={}){
       pending={path:"semantic",question:text,options:{repeat,declined}};
       $id("status").textContent=err.message+" You can edit the message, retry, or use offline guidance.";
       $id("retry").hidden=false;choices([]);
-      const fallback=node("button","Use offline guidance");fallback.onclick=()=>sendHubTurn(text);$id("quick").append(fallback);
+      const fallback=node("button","Use offline guidance");fallback.onclick=()=>{semanticTurns=[];semanticTool="none";semanticQuestion="";sendHubTurn(text);};$id("quick").append(fallback);
       revealReply($id("retry"));
     }
   }finally{busy=false;$id("send").disabled=false;keepComposerVisible();}
