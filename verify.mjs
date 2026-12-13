@@ -6,6 +6,7 @@ import {verifyPassport} from "./verify-passport.mjs";
 import {verifyVisualJourney} from "./verify-visual.mjs";
 import {verifyCareConnections} from "./verify-care-connections.mjs";
 import {verifyConversation} from "./verify-conversation.mjs";
+import {verifySemantic} from "./verify-semantic.mjs";
 // Run with the project virtual environment active. Edge is used only for UI verification.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -95,7 +96,11 @@ try {
     }
   }
   await waitFor("document.readyState==='complete' && document.querySelectorAll('.service').length===3");
-  if(process.env.HUB_VERIFY_CONVERSATION==="1"){
+  if(liveCheck || process.env.HUB_VERIFY_SEMANTIC==="1"){
+    if(!liveCheck)throw Error("Semantic comparison requires configured live AI. Offline regression uses existing switches.");
+    await verifySemantic({evaluate,waitFor,capture,cdp,origin});
+    await cdp("Browser.close",{}).catch(()=>{});socket.close();
+  }else if(process.env.HUB_VERIFY_CONVERSATION==="1"){
     await verifyConversation({evaluate,waitFor,capture,cdp,origin,live:liveCheck});
     await cdp("Browser.close",{}).catch(()=>{});socket.close();
   }else if(process.env.HUB_VERIFY_CARE_CONNECTIONS==="1"){

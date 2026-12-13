@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from continuity import Answer as CareAnswer, RequestData, advise
+from semantic_advisor import SemanticRequest, SemanticAnswer, semantic_advise
 from providers import ProviderHTTPError
 from synthetic_tools import Evaluation, ToolResult, evaluate
 from care import Guidance, History, Inquiry, MockCare, Note, Report, Summary, operate
@@ -153,7 +154,16 @@ continuity_requests = deque()
 @app.post("/api/continuity", response_model=CareAnswer)
 async def continuity(request: Request):
     data = await read_input(request, RequestData, 8192, continuity_requests, 50)
-    return await advise(data, os.getenv("HUB_LIVE_ENABLED") == "1")
+    return await advise(data, False)
+
+
+@app.post("/api/semantic", response_model=SemanticAnswer)
+async def semantic(request: Request):
+    if os.getenv("HUB_LIVE_ENABLED") != "1":
+        raise HTTPException(403, "Live semantic guidance is disabled.")
+    data = await read_input(request, SemanticRequest, 8192, continuity_requests, 50)
+    evidence = os.getenv("HUB_SEMANTIC_EVIDENCE") == "1" and request.client is not None and request.client.host in {"127.0.0.1", "::1"}
+    return await semantic_advise(data, evidence=evidence)
 
 
 app.mount("/", StaticFiles(directory=Path(__file__).parent / "frontend", html=True))

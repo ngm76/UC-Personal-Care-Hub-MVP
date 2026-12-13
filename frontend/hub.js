@@ -1,4 +1,4 @@
-// Only enumerated service signals leave this care conversation; free text stays on-device.
+// Offline: bounded signals. Live: screened service-only descriptions via the semantic endpoint; no saved notes or preferences leave for Groq.
 const washerVisit = {
   id:"00000000-0000-4000-8000-000000000044",date:"2026-12-08",source:"Simulated report",
   workPerformed:"Replaced the drum bearing and tested the spin cycle.",partsRecorded:"Drum bearing",
@@ -7,8 +7,8 @@ const washerVisit = {
   details:{category:"Washing machine repair",issue:"Grinding noise during spin",finding:"Wear on the drum bearing",
     reason:"The bearing was worn during inspection.",reference:"Demo professional W-07",guidance:"Monitor the noise. No scheduled maintenance required."}
 };
-let hubConversation=null,hubVersion=0;
-function resetHubConversation(){hubConversation=null;hubVersion++;}
+let hubConversation=null,hubVersion=0,semanticTurns=[],semanticQuestion="",semanticTool="none";
+function resetHubConversation(){hubConversation=null;semanticTurns=[];semanticQuestion="";semanticTool="none";hubVersion++;}
 window.addEventListener("care-change",()=>{if(hubConversation){reset();}});
 function categoryOf(name){
   const exact=familyOptions.find(o=>o.match&&o.title.toLowerCase()===name.trim().toLowerCase());if(exact)return exact.id;
@@ -145,7 +145,7 @@ function renderHubOverview(){
     (profiles.length>3?'<a class="text-link" href="#care">View all care items ›</a>':"");
   $id("profileSettings").innerHTML='<div class="hub-card"><h2>Service preferences</h2><p>Choose a timing or communication preference for care advice.</p>'+
     ['Morning','Afternoon','Explain options first','Fragrance-free products'].map(v=>'<label class="hub-choice"><input type="checkbox" value="'+v+'" '+(state.personalCarePreferences.includes(v)?'checked':'')+'> '+v+'</label>').join("")+
-    '</div><section class="hub-card settings-group"><h2>Preferred professionals</h2>'+(profiles.some(p=>p.preferredPro)?profiles.filter(p=>p.preferredPro).map(p=>'<button class="hub-row" onclick="editHubPlan(\''+p.id+'\')"><span class="row-copy"><b>'+escapeHtml(careName(p))+'</b><small>Previous professional preferred</small></span> ›</button>').join(""):'<p>No preferred professionals saved. Choose one from a saved service in My Care.</p><a class="text-link" href="#care">Go to My Care ›</a>')+'</section><section class="hub-card settings-group"><h2>Data & privacy</h2><p>Stored in this browser on this device. Use only non-sensitive service details.</p><button class="settings-row" onclick="openExportModal()">Export summary <span>›</span></button></section><section class="hub-card settings-group"><h2>About this prototype</h2><p>Independent educational prototype for a NextLeap graduation project. Not an official Urban Company application. Service reports and booking outcomes are simulated; no real bookings, payments, professional allocation or notifications occur. Saved records stay in this browser. Live AI uses bounded service signals, not unrestricted personal records.</p></section><section class="hub-card settings-group"><h2>Delete your information</h2><p>Removes saved care items and preferences from this browser.</p><button class="danger" onclick="resetDemoData()">Delete local data</button></section>';
+    '</div><section class="hub-card settings-group"><h2>Preferred professionals</h2>'+(profiles.some(p=>p.preferredPro)?profiles.filter(p=>p.preferredPro).map(p=>'<button class="hub-row" onclick="editHubPlan(\''+p.id+'\')"><span class="row-copy"><b>'+escapeHtml(careName(p))+'</b><small>Previous professional preferred</small></span> ›</button>').join(""):'<p>No preferred professionals saved. Choose one from a saved service in My Care.</p><a class="text-link" href="#care">Go to My Care ›</a>')+'</section><section class="hub-card settings-group"><h2>Data & privacy</h2><p>Stored in this browser on this device. Use only non-sensitive service details.</p><button class="settings-row" onclick="openExportModal()">Export summary <span>›</span></button></section><section class="hub-card settings-group"><h2>About this prototype</h2><p>Independent educational prototype for a NextLeap graduation project. Not an official Urban Company application. Service reports and booking outcomes are simulated; no real bookings, payments, professional allocation or notifications occur. Saved records stay in this browser. Live AI sends screened service descriptions and recent service-only conversation to Groq. Saved report details and preferences are not sent to Groq. Use fictional, non-sensitive information only.</p></section><section class="hub-card settings-group"><h2>Delete your information</h2><p>Removes saved care items and preferences from this browser.</p><button class="danger" onclick="resetDemoData()">Delete local data</button></section>';
   $id("profileSettings").querySelectorAll("input").forEach(box=>box.onchange=()=>{
     commit(data=>{data.personalCarePreferences=data.personalCarePreferences.filter(v=>v!==box.value);
       if(box.checked)data.personalCarePreferences.push(box.value);});renderHubOverview();
@@ -349,6 +349,12 @@ async function sendHubTurn(text){
     const a=await resp.json();if(generation!==hubVersion)return;
     hubConversation={...request,ids,profile:active?.id,skipHistory:omitHistory,waiting:a.outcome==="Clarification needed"};
     const context=$id("contextBar");context.hidden=!active;context.replaceChildren();if(active){context.append(node("span",careName(active)+" · "+records.length+" selected visit(s)"));const detach=node("button","Remove history");detach.onclick=()=>reset();context.append(detach);}
+    renderAdvisorReply(text,a,request,records);
+  }catch(err){if(generation===hubVersion){pending={path:"hub",question:text};statusLine.textContent=err.message+" You can also browse services from Home.";$id("retry").hidden=false;revealReply($id("retry"));}}
+  finally{busy=false;$id("send").disabled=false;keepComposerVisible();}
+}
+
+function renderAdvisorReply(text,a,request,records){
     bubble("You",text);const card=node("article","");card.className="hub-card hub-answer";
     const mode=node("small",a.mode==="groq"?"Live AI":a.mode==="safety"?"Safety guidance":"Offline guidance");mode.className="answer-mode";card.append(mode);
     const outcome=node("h3",a.outcome);if(a.outcome==="Possible service option")outcome.className="answer-outcome";card.append(outcome);
@@ -376,6 +382,53 @@ async function sendHubTurn(text){
     }
     card.append(brief);
     $id("thread").append(card);choices(a.choices);message.value="";statusLine.textContent="";revealReply(card);
-  }catch(err){if(generation===hubVersion){pending={path:"hub",question:text};statusLine.textContent=err.message+" You can also browse services from Home.";$id("retry").hidden=false;revealReply($id("retry"));}}
-  finally{busy=false;$id("send").disabled=false;keepComposerVisible();}
+}
+
+async function sendSemanticTurn(text,{repeat=false,declined=false}={}){
+  if(busy)return;
+  keepComposerVisible();
+  const active=state.appliances[hubConversation?.profile];
+  const selected=(active?.records||[]).filter(r=>(hubConversation?.ids||[]).includes(r.id)).slice(0,8);
+  const selectedCategory=active?(active.category||categoryOf(active.name)):"unknown";
+  const visits=selected.map(r=>({id:r.id,category:selectedCategory,date:r.date,expires:r.expires||"",
+    covered:["bearing","filter","pump","motor"].includes(r.covered)?r.covered:"unknown",
+    source:r.source==="External customer record"?"external":r.source==="Customer-edited report"?"edited":"demo",
+    guidance:r.details?.guidance?.startsWith("Monitor")?"monitor":"unknown"}));
+  const generation=hubVersion;busy=true;pending=null;
+  $id("retry").hidden=true;$id("send").disabled=true;$id("status").textContent="Checking your request…";
+  try{
+    const resp=await fetch((window.API_ORIGIN||"")+"/api/semantic",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({description:text,context:semanticTurns.slice(-4),previous_category:hubConversation?.category||"unknown",
+        previous_tool:semanticTool,previous_question:semanticQuestion,selected_category:selectedCategory,visits,
+        history_declined:declined||!!hubConversation?.skipHistory}),signal:AbortSignal.timeout(21000)});
+    if(!resp.ok){const detail=await resp.json().catch(()=>({}));throw Error(resp.status===422&&typeof detail.detail==="string"?detail.detail:resp.status===429?"The assistant is at its usage limit. Please try later.":"Live AI could not complete the request.");}
+    const a=await resp.json();if(generation!==hubVersion)return;
+    if(!repeat&&a.mode!=="safety")semanticTurns=[...semanticTurns,text].slice(-4);
+    if(a.mode==="safety"){semanticTurns=[];semanticQuestion="";semanticTool="none";}
+    else{semanticQuestion=a.question||"";semanticTool=a.tool;}
+    const compatible=active&&a.category===selectedCategory;
+    const records=compatible?selected:[];
+    hubConversation={category:a.category,signals:a.work==="installation"?["installation"]:[],component:"unknown",profile:compatible?active.id:undefined,ids:compatible?selected.map(r=>r.id):[],skipHistory:declined,waiting:a.outcome==="Clarification needed"};
+    const bar=$id("contextBar");bar.hidden=!compatible;bar.replaceChildren();
+    if(compatible){bar.append(node("span",careName(active)+" · "+records.length+" selected visit(s)"));const remove=node("button","Remove history");remove.onclick=()=>reset();bar.append(remove);}
+    renderAdvisorReply(text,a,hubConversation,records);
+    if(a.needs_history&&!declined){
+      const profiles=Object.values(state.appliances).filter(p=>(p.category||categoryOf(p.name))===a.category&&p.records.length);
+      if(profiles.length){
+        bubble("Care assistant","Would you like to use saved visits for this care item? Nothing is selected automatically.");
+        choices([]);
+        for(const p of profiles){const btn=node("button",careName(p)+" · use latest "+Math.min(p.records.length,8)+" visits");btn.onclick=()=>{hubConversation={...hubConversation,profile:p.id,ids:p.records.slice(0,8).map(v=>v.id)};sendSemanticTurn(text,{repeat:true});};$id("quick").append(btn);}
+        const skip=node("button","Continue without history");skip.onclick=()=>{hubConversation={...hubConversation,skipHistory:true};choices([]);bubble("Care assistant","No saved history will be used. You can continue asking about the service.");};$id("quick").append(skip);
+        revealReply($id("quick"));
+      }
+    }
+  }catch(err){
+    if(generation===hubVersion){
+      pending={path:"semantic",question:text,options:{repeat,declined}};
+      $id("status").textContent=err.message+" You can edit the message, retry, or use offline guidance.";
+      $id("retry").hidden=false;choices([]);
+      const fallback=node("button","Use offline guidance");fallback.onclick=()=>sendHubTurn(text);$id("quick").append(fallback);
+      revealReply($id("retry"));
+    }
+  }finally{busy=false;$id("send").disabled=false;keepComposerVisible();}
 }
