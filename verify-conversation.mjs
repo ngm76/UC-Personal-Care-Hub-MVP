@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 export async function verifyConversation({evaluate,waitFor,capture,cdp,origin,live}){
   await cdp("Page.navigate",{url:origin+"#ask"});
-  await waitFor("document.readyState==='complete' && familyOptions.length===32");
+  await waitFor("document.readyState==='complete' && familyOptions.length===33");
   await evaluate("("+function(){
     window.chatEvidence=[];
     const old=window.fetch;

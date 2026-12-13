@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}){
   await cdp("Page.navigate",{url:origin+"#ask"});
-  await waitFor("document.readyState==='complete' && familyOptions.length===32");
+  await waitFor("document.readyState==='complete' && familyOptions.length===33");
   await evaluate("("+function(){
     window.discoveryEvidence=[];
     const original=window.fetch;
@@ -64,7 +64,8 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
       [{category:"unknown",prompt:"My AC is dirty but sparks are coming out",tool:"none",outcome:"Safety first"},monitor("electrician","The fan is dirty but I don't need cleaning"),clarify("unknown","My bathroom smells bad"),reject("Not sure",{continue:true,message:"odour source is still uncertain"}),option("electrician","The fan doesn't need cleaning, it needs repair")],
       [option("bathroom_cleaning","Bathroom is dirty",{message:"Intense bathroom cleaning"}),option("fan_cleaning","Clean my ceiling fan"),option("exhaust_cleaning","Clean my kitchen exhaust fan"),option("sofa_cleaning","My leather couch is dirty"),option("kitchen_cleaning","My kitchen is greasy"),option("chimney_cleaning","My chimney needs cleaning")],
       [option("chimney_repair","My kitchen chimney is broken"),option("fan_repair","My regular ceiling fan is not working"),option("tap_repair","I need tap repair"),option("curtain_rod","Install a curtain rod on the wall"),option("beard_trim","I want beard trimming"),option("waxing","I want waxing for arms, legs and underarms")],
-      [clarify("men_grooming","I need a haircut at home"),option("women_haircut","For women",{continue:true}),reject("Clean the wall fan"),reject("Fix my sofa"),reject("Clean my AC filters"),option("washer_service","Clean my washing machine")]
+      [clarify("men_grooming","I need a haircut at home"),option("women_haircut","For women",{continue:true}),reject("Clean the wall fan"),reject("Fix my sofa"),reject("Clean my AC filters"),option("washer_service","Clean my washing machine")],
+      [option("partial_home_cleaning","Bedroom is dirty",{message:"Partial home cleaning"}),option("partial_home_cleaning","Clean the bedroom only",{continue:true,message:"minimum package"}),option("partial_home_cleaning","My living room is dusty"),option("partial_home_cleaning","Clean my balcony"),option("fan_cleaning","Clean the fan in my bedroom"),option("cleaning","Deep clean my entire apartment")]
     ];
     const batch=Number(process.env.HUB_DISCOVERY_INTENT_BATCH||"1");
     if(!Number.isInteger(batch)||batch<1||batch>groups.length)throw Error("Invalid intent batch");
@@ -88,7 +89,7 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
       await new Promise(r=>setTimeout(r,100));
     }
     const a=await evaluate("window.discoveryEvidence["+n+"] || null");
-    if(a?.status===200 && a.prompt!=="continuity-v5"){
+    if(a?.status===200 && a.prompt!=="continuity-v6"){
       throw Error("Unexpected application prompt version: "+a.prompt+". Pull the latest development branch and ensure no stale verification server is running.");
     }
     const expectedMode=c.tool==="none"?"safety":live?"groq":"offline";

@@ -14,7 +14,7 @@ export async function verifyFamilies({evaluate,waitFor,capture,cdp,origin}){
   const modal="#familyBody button";
   const visits=()=>evaluate('Object.values(state.appliances).flatMap(p=>p.records).length');
   await cdp("Page.navigate",{url:origin});
-  await waitFor("document.readyState==='complete' && familyOptions.length===32 && document.querySelectorAll('#familyServices button').length===6");
+  await waitFor("document.readyState==='complete' && familyOptions.length===33 && document.querySelectorAll('#familyServices button').length===6");
   await go("#home");
   await capture("families-home","mobile");
   const cases=[
@@ -119,7 +119,7 @@ export async function verifyFamilies({evaluate,waitFor,capture,cdp,origin}){
   await clickText("#familyBody button","Review digital report");
   await clickText("#familyBody button","Leave without saving");
   await cdp("Page.reload",{});
-  await waitFor("document.readyState==='complete' && familyOptions.length===32");
+  await waitFor("document.readyState==='complete' && familyOptions.length===33");
   assert.equal(await visits(),count+7);
   await go("#care");
   await capture("families-saved","desktop");

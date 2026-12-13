@@ -5,7 +5,7 @@ import continuity as hub
 
 class FamilyCatalogueTests(unittest.IsolatedAsyncioTestCase):
     async def test_catalogue_and_direct_requests(self):
-        self.assertEqual(len(hub.FAMILY_OPTIONS), 32)
+        self.assertEqual(len(hub.FAMILY_OPTIONS), 33)
         self.assertEqual(set(get_args(hub.Category)), set(hub.FAMILY_OPTIONS) | {"unknown", "other"})
         self.assertEqual(len({e["family"] for e in hub.FAMILY_OPTIONS.values()}), 6)
         for category, entry in hub.FAMILY_OPTIONS.items():

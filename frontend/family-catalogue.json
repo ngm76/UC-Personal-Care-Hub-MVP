@@ -696,5 +696,30 @@
       "action": "grooming",
       "object_pattern": "\\bwax(?:ing)?\\b(?=.*\\barms\\b)(?=.*\\blegs\\b)(?=.*\\bunderarms\\b)"
     }
+  },
+  {
+    "id": "partial_home_cleaning",
+    "family": "Cleaning & pest control",
+    "title": "Partial home cleaning",
+    "kind": "space",
+    "scope": "Customisable cleaning for selected areas, including bedrooms, living rooms and balconies. Confirm selected rooms, minimum package requirements, exact work and local availability before proceeding. A standalone single-room booking is not guaranteed.",
+    "work": "Fictional partial-home cleaning visit; actual work and outcome not recorded.",
+    "url": "https://www.urbancompany.com/delhi-ncr-professional-home-cleaning/",
+    "city": "Delhi NCR",
+    "checked": "2026-12-13",
+    "scope_basis": "Official Delhi NCR Full Home/ By Room Cleaning listing, Partial home cleaning section.",
+    "source_type": "listing_reference",
+    "supported_tasks": [
+      "Select areas for a customised cleaning package, including bedroom, living room, bathroom, kitchen or balcony."
+    ],
+    "exclusions": [
+      "No confirmed single-room minimum, exact task inclusions, price, availability, repair or stain-removal guarantee."
+    ],
+    "match": {
+      "action": "cleaning",
+      "object_pattern": "\\b(?:bed[\\s-]*rooms?|living[\\s-]*rooms?|drawing[\\s-]*rooms?|balcon(?:y|ies)|partial home|selected rooms?)\\b",
+      "exclude_pattern": "\\b(?:whole|entire|full home|full house|full flat|full apartment|fans?|sofas?|couch(?:es)?|mattress(?:es)?|carpets?|curtains?|chimneys?|taps?|sinks?|windows?|walls?|ceilings?|ac|air conditioners?|bathrooms?|kitchens?)\\b",
+      "context": "room_cleaning_context"
+    }
   }
 ]

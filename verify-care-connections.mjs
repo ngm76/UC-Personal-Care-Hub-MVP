@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 // Synthetic task observations, not real customer behaviour or retention events.
 export async function verifyCareConnections({evaluate,waitFor,capture,cdp,origin}){
   await cdp("Page.navigate",{url:origin});
-  await waitFor("document.readyState==='complete' && familyOptions.length===32");
+  await waitFor("document.readyState==='complete' && familyOptions.length===33");
   const click=selector=>evaluate("document.querySelector("+JSON.stringify(selector)+").click()");
   const text=async(selector,label)=>{
     const exp="[...document.querySelectorAll("+JSON.stringify(selector)+")].find(b=>b.textContent.trim()==="+JSON.stringify(label)+")";
@@ -51,7 +51,7 @@ export async function verifyCareConnections({evaluate,waitFor,capture,cdp,origin
   assert.equal(await evaluate("upcomingDates({reminder:'2020-01-01'}).length"),0);
   await evaluate("document.querySelector('#hubReminder').value='2027-02-15';document.querySelector('#hubPlanDate').value='2027-02-20'");
   await click("#hubPro");await click("#hubPlanForm .primary");
-  await cdp("Page.reload",{});await waitFor("document.readyState==='complete' && familyOptions.length===32");
+  await cdp("Page.reload",{});await waitFor("document.readyState==='complete' && familyOptions.length===33");
   assert.equal(await evaluate("state.appliances["+JSON.stringify(id)+"].planDate"),"2027-02-20");
   await text("#appRoot button","Review planned service");
   await text(modal,"Preview demonstration booking");

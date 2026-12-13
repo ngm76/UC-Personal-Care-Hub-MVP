@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 // Real browser captures. No live provider usage; no production records.
 export async function verifyVisualJourney({evaluate,waitFor,capture,cdp,origin}){
   await cdp("Page.navigate",{url:origin});
-  await waitFor("document.readyState==='complete' && familyOptions.length===32");
+  await waitFor("document.readyState==='complete' && familyOptions.length===33");
   const click=selector=>evaluate("document.querySelector("+JSON.stringify(selector)+").click()");
   const pointerClick=async expression=>{
     const point=await evaluate("(()=>{const el="+expression+";if(!el)throw Error('Missing pointer target');el.scrollIntoView({block:'center'});const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,hit=document.elementFromPoint(x,y);return {x,y,reachable:!!hit&&(hit===el||el.contains(hit)),hit:hit?.id||hit?.className||hit?.tagName};})()");

@@ -156,6 +156,8 @@ function renderHubOverview(){
 function interpretHub(text,prior){
   const base=interpretHubLegacy(text,prior);
   const sig=base.signals, s=text.trim();
+  // A room-only need maps to the verified customisable package, not a whole-home booking.
+  // Keep area context for scope questions; never promote an excluded object to room cleaning.
   if(sig.some(v=>["hazard","resolved","multiple_tasks","coverage","history","maintenance","recurrence","preferences","scope_question"].includes(v)))return base;
   if(/\b(?:medical|injur\w*|pregnan\w*|allerg\w*|diagnos\w*|pain relief)\b/i.test(s))return base;
   const negated=/\b(?:no need (?:for|to)|don.t need|doesn.t need|do not need|not asking for|not for|not needed|not required)\b/i.test(s);
@@ -165,7 +167,8 @@ function interpretHub(text,prior){
   const taskRepair=!historical&&(sig.some(v=>["failure","noise","leak","unsupported_repair"].includes(v))||/\b(?:repair|fix|broken|fault|not working)\b/i.test(s));
   const taskInstall=/\b(?:install\w*|fit(?:ted|ting)?|mount\w*|replace\w*)\b/i.test(s);
   const haircut=/\b(?:haircut|hair cut)\b/i.test(s)||prior?.signals?.includes("haircut_context")&&/^(?:for women|women|female|ladies)[.!?]?$/i.test(s);
-  const eligible={cleaning:taskCleaning,repair:taskRepair,installation:taskInstall&&!negated,grooming:!negated,haircut:haircut&&!negated};
+  const roomOnly=prior?.category==="partial_home_cleaning"&&/^(?:just |only )?(?:the )?(?:bed[ -]*room|living[ -]*room|drawing[ -]*room|balcony)(?: only)?[.!?]?$/i.test(s);
+  const eligible={cleaning:taskCleaning||roomOnly,repair:taskRepair,installation:taskInstall&&!negated,grooming:!negated,haircut:haircut&&!negated};
   const referential=/^(?:cleaning only|routine cleaning|bathroom only|just cleaning|only routine cleaning|clean it|for women|women|female|ladies)[.!?]?$/i.test(s)||/\b(?:it|that)\b.*\b(?:instead|clean|repair|fix)\b|\bclean\b.*\b(?:it|that)\b/i.test(s);
   const candidates=familyOptions.filter(o=>{
     const m=o.match;if(!m||!eligible[m.action])return false;

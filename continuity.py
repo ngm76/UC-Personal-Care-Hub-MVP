@@ -15,14 +15,14 @@ from pydantic import Field, field_validator
 from providers import ProviderHTTPError, completion
 from workflow import Strict
 
-Category = Literal["washer", "purifier", "ac", "cleaning", "pest", "women_grooming", "women_spa", "men_grooming", "men_massage", "electrician", "plumber", "carpenter", "painting", "waterproofing", "wall_panels", "bathroom_cleaning", "fan_cleaning", "exhaust_cleaning", "sofa_cleaning", "kitchen_cleaning", "chimney_cleaning", "chimney_repair", "ac_service", "washer_service", "mattress_cleaning", "women_haircut", "beard_trim", "fan_install", "fan_repair", "tap_repair", "curtain_rod", "waxing", "unknown", "other"]
+Category = Literal["washer", "purifier", "ac", "cleaning", "pest", "women_grooming", "women_spa", "men_grooming", "men_massage", "electrician", "plumber", "carpenter", "painting", "waterproofing", "wall_panels", "bathroom_cleaning", "fan_cleaning", "exhaust_cleaning", "sofa_cleaning", "kitchen_cleaning", "chimney_cleaning", "chimney_repair", "ac_service", "washer_service", "mattress_cleaning", "women_haircut", "beard_trim", "fan_install", "fan_repair", "tap_repair", "curtain_rod", "waxing", "partial_home_cleaning", "unknown", "other"]
 FAMILY_OPTIONS = {entry["id"]: entry for entry in json.loads((Path(__file__).parent / "frontend" / "family-catalogue.json").read_text(encoding="utf-8"))}
 Signal = Literal["noise", "low_flow", "leak", "failure", "installation", "recurrence", "coverage",
-                 "resolved", "maintenance", "history", "hazard", "unclear", "spin", "preferences", "unknown_part", "service_request", "scope_unknown", "cleaning_task", "unsupported_repair", "unsupported_task", "multiple_tasks", "fan_context", "tap_context", "odor", "odor_location", "chimney_context", "sofa_context", "ac_context", "washer_context", "purifier_context", "scope_question", "bathroom_context", "haircut_context"]
+                 "resolved", "maintenance", "history", "hazard", "unclear", "spin", "preferences", "unknown_part", "service_request", "scope_unknown", "cleaning_task", "unsupported_repair", "unsupported_task", "multiple_tasks", "fan_context", "tap_context", "odor", "odor_location", "chimney_context", "sofa_context", "ac_context", "washer_context", "purifier_context", "scope_question", "bathroom_context", "haircut_context", "room_cleaning_context"]
 Part = Literal["bearing", "filter", "pump", "motor", "unknown"]
 Action = Literal["check_warranty_conditions", "get_service_options", "get_service_history",
                  "get_maintenance_guidance", "get_customer_preferences", "clarify", "monitor", "abstain"]
-PROMPT_VERSION = "continuity-v5"
+PROMPT_VERSION = "continuity-v6"
 CATALOGUE = {
     ("washer", False): "Washing machine fault assessment",
     ("washer", True): "Washing machine installation enquiry",
