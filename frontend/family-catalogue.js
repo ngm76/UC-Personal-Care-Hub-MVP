@@ -197,10 +197,10 @@ const demoVisitFixtures={
     "Review the recorded comfort preferences before a future optional session."
   ],
   "electrician": [
-    "Visually assessed the switchboard; no repair performed.",
-    "Intermittent switch issue recorded; cause unconfirmed.",
+    "Visually assessed the electrical fixture in this fictional consultation; no repair performed.",
+    "Reported issue reviewed; fixture details and cause unconfirmed.",
     "No parts fitted.",
-    "If the issue persists, consult a qualified electrician; do not attempt electrical repair."
+    "If further work is needed, consult a qualified electrician; do not attempt electrical repair."
   ],
   "plumber": [
     "Inspected the kitchen tap during the fictional consultation; no repair performed.",

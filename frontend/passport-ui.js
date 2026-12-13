@@ -250,133 +250,52 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
       `;
     }
 
-    function renderScreenCentre() {
-      const profiles=Object.values(state.appliances);
-      const groupOf=careKind;
-      const groups=[["asset","Appliances & home assets"],["space","Home areas"],["personal","Personal care"],["project","Home improvement projects"]];
-      const upcoming=profiles.filter(p=>p.reminder||p.planDate).sort((a,b)=>[a.reminder,a.planDate].filter(Boolean).sort()[0].localeCompare([b.reminder,b.planDate].filter(Boolean).sort()[0]));
-      const recordCount=profiles.reduce((n,p)=>n+p.records.length,0);
-      const externalCount=profiles.reduce((n,p)=>n+p.records.filter(r=>r.source==="External customer record").length,0);
-      const warranty=profiles.filter(p=>p.records.some(r=>r.expires||r.warrantyFlag&&!/^(not documented|not confirmed)/i.test(r.warrantyFlag)));
-      const preferred=profiles.filter(p=>p.preferredPro);
-      function item(p){
-        return '<article class="care-item"><button class="care-item-main" onclick="navigateTo(\'history\',\''+p.id+'\')">'+careMark(groupOf(p))+'<span class="item-copy"><b>'+escapeHtml(p.name)+'</b><small>'+p.records.length+' '+(p.records.length===1?'record':'records')+' · '+escapeHtml(p.records[0]?.date|| (p.records.length?'Date unknown':'No visits'))+'</small><span class="item-link">View history ›</span></span></button><div class="care-item-actions"><button class="light" onclick="editHubPlan(\''+p.id+'\')">Plan care</button><button class="light" onclick="editAppliance(\''+p.id+'\')">Manage</button></div></article>';
-      }
-      const links=items=>items.map(p=>'<button class="hub-row" onclick="navigateTo(\'history\',\''+p.id+'\')">'+escapeHtml(p.name)+' ›</button>').join("");
-      return '<div class="care-centre"><h1 class="care-heading">Your home and personal care</h1><p class="small">Keep track of past visits and plan future care on your terms.</p><div class="care-actions"><button class="primary" onclick="openAddExternalModal(null)">Add external record</button><button class="light" onclick="editAppliance()">Add care item</button></div>'+
-        '<section class="care-section"><h2>Upcoming care</h2>'+(upcoming.length?upcoming.map(planLine).join(""):'<p class="hub-empty">No dates planned. Choose a care item to set your own reminder or tentative visit.</p>')+'<p class="small">Dates you choose · no bookings or notifications.</p></section>'+
-        (profiles.some(p=>documentedGuidance(p))?'<section class="care-section"><h2>From your saved reports</h2>'+profiles.map(documentedGuidance).filter(Boolean).join("")+'</section>':'')+
-        groups.filter(([kind])=>kind==="personal"||profiles.some(p=>groupOf(p)===kind)).map(([kind,title])=>'<section class="care-section"><h2>'+title+'</h2>'+(profiles.filter(p=>groupOf(p)===kind).map(item).join("")||'')+(kind==="personal"?'<button class="hub-row" onclick="location.hash=\'#care/personal\'"><span><b>Salon and grooming</b><small>'+state.personalCarePreferences.length+' saved preferences</small></span> ›</button>':'')+'</section>').join("")+
-        '<section class="care-section"><h2>Service history</h2><p class="small">'+recordCount+' saved visits · '+externalCount+' customer-reported external records</p>'+links(profiles.filter(p=>p.records.length).sort((a,b)=>(b.records[0].date||"").localeCompare(a.records[0].date||"")).slice(0,3))+'<h3>Documented warranty information</h3>'+(warranty.length?links(warranty):'<p class="small">No warranty details documented. Coverage is never assumed.</p>')+'<h3>Preferred professionals</h3>'+(preferred.length?preferred.map(planLine).join(""):'<p class="small">Choose a recorded demo professional from Plan care.</p>')+'</section>'+
-        '<section class="care-section"><h2>Your information</h2><p class="small">Saved only on this browser. You control what to keep.</p><div class="care-actions"><button class="light" onclick="openExportModal()">Export Summary</button><button class="danger" onclick="resetDemoData()">Delete all local data</button></div><button class="light legacy-action" onclick="navigateTo(\'report\')">Open service report</button></section></div>';
+    function addCareMenu(){
+      openInAppModal('<article class="hub-report"><h2>Add to My Care</h2><p>Keep track of a past service or create a care item for future use.</p><div class="add-choices"><button class="primary" onclick="openAddExternalModal(null)">Add external record</button><button class="light" onclick="editAppliance()">Add care item</button></div></article>');
     }
-
-    // -----------------------------------------------------------------------
-    // 6. SCREEN 3: APPLIANCE SERVICE HISTORY
-    // -----------------------------------------------------------------------
+    function savedReportTitle(p,r){
+      return r.details?.category||familyOptions.find(o=>o.id===r.catalogueId)?.title||careName(p);
+    }
+    function savedRecordMeta(r){
+      return escapeHtml(r.date||"Date unknown")+' · '+escapeHtml(r.source==="External customer record"?"Customer-reported external visit":r.source);
+    }
+    function recordedWarranty(r){return r.warrantyFlag&&!/^(not documented|not confirmed|warranty terms: not confirmed)/i.test(r.warrantyFlag);}
+    function viewSavedReport(profileId,recordId){
+      const p=state.appliances[profileId],r=p?.records.find(v=>v.id===recordId);
+      if(!r)return;
+      const personal=careKind(p)==="personal";
+      const observation=r.details?.finding||r.details?.fields?.["Professional observation"];
+      const guidance=r.details?.guidance;
+      openInAppModal('<article class="hub-report saved-report"><h2>'+escapeHtml(savedReportTitle(p,r))+'</h2><p class="small">'+savedRecordMeta(r)+'</p><section class="report-panel"><h3>Work recorded</h3><p>'+escapeHtml(r.workPerformed)+'</p>'+(observation?'<h3>Observation</h3><p>'+escapeHtml(observation)+'</p>':'')+(!personal&&r.partsRecorded&&!/^(not documented|unknown)/i.test(r.partsRecorded)?'<h3>Parts or materials</h3><p>'+escapeHtml(r.partsRecorded)+'</p>':'')+'</section>'+
+        (recordedWarranty(r)||r.expires?'<section class="report-panel"><h3>Recorded warranty</h3><p>'+escapeHtml(r.warrantyFlag)+(r.expires?' · Recorded expiry '+escapeHtml(r.expires):'')+'</p><small>Check applicability with the original provider.</small></section>':'')+
+        (guidance&&!/^not documented/i.test(guidance)?'<section class="report-panel"><h3>Follow-up guidance</h3><p>'+escapeHtml(guidance)+'</p></section>':'')+
+        '<details><summary>Additional information</summary>'+(r.details?reportDetails(r):'')+(r.notes?'<p>'+escapeHtml(r.notes)+'</p>':'')+(!recordedWarranty(r)&&!personal?'<p>Warranty terms were not confirmed.</p>':'')+'</details><button class="primary" onclick="editHubPlan(\''+p.id+'\')">Plan care</button></article>');
+    }
+    function renderScreenCentre() {
+      const profiles=Object.values(state.appliances),upcoming=upcomingProfiles(profiles);
+      const groups=[["asset","Appliances & home assets"],["space","Home areas"],["personal","Personal care"],["project","Home improvement projects"]];
+      const recent=profiles.flatMap(p=>p.records.map(r=>({p,r}))).sort((a,b)=>(b.r.date||"").localeCompare(a.r.date||"")).slice(0,3);
+      const guidance=profiles.map(documentedGuidance).filter(Boolean);
+      const item=p=>'<article class="care-item saved-item"><button class="care-item-main" onclick="navigateTo(\'history\',\''+p.id+'\')">'+careMark(careKind(p))+'<span class="item-copy"><b>'+escapeHtml(careName(p))+'</b><small>'+p.records.length+' '+(p.records.length===1?'record':'records')+(p.records.length?' · '+escapeHtml(p.records[0]?.date||"Date unknown"):'')+'</small></span><span aria-hidden="true">›</span></button><button class="icon-action rename-item" aria-label="Rename or manage care item" onclick="editAppliance(\''+p.id+'\')">⋯</button></article>';
+      const groupHtml=groups.filter(([kind])=>profiles.some(p=>careKind(p)===kind)).map(([kind,title])=>'<h3 class="care-group-title">'+title+'</h3>'+profiles.filter(p=>careKind(p)===kind).map(item).join("")).join("");
+      return '<div class="care-centre"><div class="care-page-heading"><div><h1 class="care-heading">My Care</h1><p class="small">Your home and personal care</p></div><button class="primary" onclick="addCareMenu()">+ Add</button></div>'+
+        '<section class="care-section"><h2>Upcoming care</h2>'+(upcoming.length?upcoming.map(planLine).join(""):'<p class="hub-empty">No upcoming dates. Set a reminder or plan from a saved care item.</p>')+'</section>'+
+        (guidance.length?'<section class="care-section"><h2>From your saved reports</h2>'+guidance.slice(0,2).join("")+(guidance.length>2?'<details><summary>More follow-up guidance</summary>'+guidance.slice(2).join("")+'</details>':'')+'</section>':'')+
+        '<section class="care-section"><h2>Saved care items</h2>'+(profiles.length?groupHtml:'<p class="hub-empty">Add a care item or save a service report to get started.</p>')+'<button class="hub-row" onclick="location.hash=\'#care/personal\'">'+careMark("personal")+'<span class="row-copy"><b>Salon and grooming preferences</b><small>'+state.personalCarePreferences.length+' saved preferences</small></span> ›</button></section>'+
+        '<section class="care-section"><h2>Recent service history</h2>'+(recent.length?recent.map(({p,r})=>'<button class="hub-row" onclick="viewSavedReport(\''+p.id+'\',\''+r.id+'\')">'+careMark("report")+'<span class="row-copy"><b>'+escapeHtml(savedReportTitle(p,r))+'</b><small>'+savedRecordMeta(r)+'</small></span> ›</button>').join(""):'<p class="small">Your saved reports will appear here.</p>')+'</section>'+
+        '<details class="care-secondary"><summary>More care options</summary><button class="light" onclick="navigateTo(\'report\')">Open service report</button><button class="light" onclick="openExportModal()">Export Summary</button><button class="danger" onclick="resetDemoData()">Delete all local data</button></details></div>';
+    }
     function renderScreenHistory() {
-      const appliance = state.appliances[state.selectedApplianceId];
-      const summaryText = state.aiHistorySummary[appliance.id] || 'Select records to see a summary or ask about your history.';
-
-      return `
-        <!-- Top App Bar -->
-        <div class="sticky top-0 z-20 bg-white border-b border-gray-200 px-4 py-3.5 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <button onclick="navigateTo('centre')" class="icon-action" aria-label="Back">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
-            </button>
-            <span class="text-xs font-bold tracking-tight text-[#111111]">My Care</span>
-            <span class="text-gray-300">|</span>
-            <span class="text-xs font-medium text-[#59606B]">${escapeHtml(appliance.name)}</span>
-          </div>
-          <button onclick="openAddExternalModal('${appliance.id}')" class="text-xs font-semibold text-[#111111] hover:underline">+ External</button>
-        </div>
-
-        <div class="p-4 space-y-4 pb-8 animate-fade-up">
-          <div class="flex items-center justify-between">
-            <h1 class="text-lg font-bold text-[#111111] font-display">Service history</h1>
-            <span class="text-xs text-[#59606B]">${appliance.records.length} ${appliance.records.length === 1 ? 'record' : 'records'}</span>
-          </div>
-
-          <div class="history-identity">${careMark(careKind(appliance))}<div><h2>${escapeHtml(appliance.name)}</h2><p class="small">${appliance.records.length} saved service records</p>${appliance.preferredPro?'<p class="small">Preferred professional · '+escapeHtml(appliance.preferredPro)+'</p>':''}</div></div><div class="history-actions"><button class="light" onclick="editHubPlan(\x27${appliance.id}\x27)">Plan care</button><button class="light" onclick="editAppliance(\x27${appliance.id}\x27)">Manage care item</button></div>
-          ${appliance.records.length === 0 ? `
-            <!-- Empty State (e.g., Washing machine) -->
-            <div class="bg-white rounded-2xl border border-dashed border-gray-300 p-6 text-center space-y-3">
-              <div class="w-11 h-11 rounded-full bg-[#F7F7F9] mx-auto flex items-center justify-center text-[#59606B]">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-              </div>
-              <div>
-                <p class="text-sm font-semibold text-[#111111]">No service record added</p>
-                <p class="text-xs text-[#59606B] mt-1">Records from future UC visits or external providers you add will appear here.</p>
-              </div>
-              <button onclick="openAddExternalModal('${appliance.id}')" class="px-4 py-2.5 rounded-xl bg-[#111111] text-white text-xs font-semibold hover:bg-black/85 transition-colors">
-                + Add external record
-              </button>
-            </div>
-          ` : `
-            <!-- Vertical Source-Labelled Timeline -->
-            <div class="relative pl-5 space-y-3.5 before:content-[''] before:absolute before:left-[7px] before:top-2 before:bottom-2 before:w-[2px] before:bg-gray-200">
-              ${appliance.records.map(rec => `
-                <div class="relative bg-white rounded-2xl border border-gray-200 p-3.5 shadow-xs">
-                  <!-- Timeline Node -->
-                  <span class="absolute -left-[18px] top-4 w-3 h-3 rounded-full border-2 border-white ${rec.source !== "External customer record" ? 'bg-[#0F7B52]' : 'bg-[#B45309]'} shadow-xs"></span>
-
-                  <div class="flex items-start justify-between gap-2 flex-wrap">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      <span class="text-xs font-bold text-[#111111]">${escapeHtml(rec.date || "Date unknown")}</span>
-                      <span class="text-gray-300">·</span>
-                      ${rec.source !== "External customer record" ? `
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#0F7B52] border border-[#0F7B52]/20 text-[10px] font-semibold">
-                          <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                          ${escapeHtml(rec.source)}
-                        </span>
-                      ` : `
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#B45309]/25 text-[10px] font-semibold">
-                          <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                          External · Customer-reported
-                        </span>
-                      `}
-                    </div>
-
-<label class="text-xs"><input class="visit-selection" type="checkbox" ${selection.has(rec.id)?"checked":""} onchange="selectRecord('${rec.id}',this.checked)"> Let the assistant use this service record</label>
-<button class="light" onclick="editRecord('${appliance.id}','${rec.id}')">Edit</button>
-<button class="danger" onclick="removeRecord('${appliance.id}','${rec.id}')">Remove</button>
-                  </div>
-
-                  <div class="visit-work"><h3>Service notes</h3><p class="text-xs text-[#111111] leading-relaxed">${escapeHtml(rec.workPerformed)}</p></div>
-                  ${rec.details?reportDetails(rec):""}
-                  ${careKind(appliance)!=="personal" && rec.expires?'<p>Recorded expiry · '+escapeHtml(rec.expires)+' · '+escapeHtml(rec.covered)+'</p>':""}
-
-                  ${careKind(appliance)!=="personal" && rec.partsRecorded ? `<p class="text-xs text-[#59606B] mt-1"><b>Parts or materials:</b> ${escapeHtml(rec.partsRecorded)}</p>` : ''}
-
-                  ${rec.warrantyFlag && (careKind(appliance)!=="personal" || !/^not documented/i.test(rec.warrantyFlag)) ? `
-                    <div class="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FFFBEB] border border-[#B45309]/20 text-[#B45309] text-[10px] font-medium">
-                      <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
-                      <span><b>Documented warranty:</b> ${escapeHtml(rec.warrantyFlag)}</span>
-                    </div>
-                  ` : ''}
-                </div>
-              `).join('')}
-            </div>
-
-            <!-- AI History Summary Card -->
-            <div class="rounded-2xl bg-[#4F46E5]/[0.05] border border-[#4F46E5]/20 p-4 space-y-3">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-1.5 text-[#4F46E5]">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
-                  <span class="text-xs font-bold tracking-tight">Service details</span>
-                </div>
-                <button id="btnRefreshSummary" onclick="refreshAiHistorySummary('${appliance.id}')" class="text-[11px] font-semibold text-[#4F46E5] hover:underline">Refresh selected</button>
-              </div>
-              <p class="text-xs text-[#111111] leading-relaxed">${escapeHtml(summaryText)}</p>
-              <button onclick="navigateTo('assistant', '${appliance.id}')" class="w-full py-3 px-4 rounded-xl bg-[#111111] hover:bg-black/85 text-white text-xs font-semibold transition-colors flex items-center justify-center gap-2">
-                <span>${selection.size?"Ask about this history":appliance.records.length>8?"Ask about latest 8 visits":"Ask about all "+appliance.records.length+" visits"}</span>
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
-              </button>
-            </div>
-          `}
-        </div>
-      `;
+      const appliance=state.appliances[state.selectedApplianceId];
+      const summaryText=state.aiHistorySummary[appliance.id]||"Select records to review a summary.";
+      const id=appliance.id,count=appliance.records.length;
+      return '<div class="history-page"><button class="history-back light" onclick="navigateTo(\'centre\')">My Care</button><div class="care-page-heading history-heading">'+careMark(careKind(appliance))+'<div><h1>'+escapeHtml(careName(appliance))+'</h1><p class="small">'+count+' saved '+(count===1?'visit':'visits')+'</p></div></div>'+
+        '<div class="history-actions"><button class="light" onclick="editHubPlan(\''+id+'\')">Plan care</button><details class="action-menu"><summary aria-label="More care actions">⋯</summary><div class="menu-actions"><button class="light" onclick="editAppliance(\''+id+'\')">Rename or manage</button><button class="light" onclick="openAddExternalModal(\''+id+'\')">Add external record</button></div></details></div>'+
+        (count?'<section class="care-section history-list"><h2>Service history</h2>'+appliance.records.map(rec=>'<article class="care-item visit-card"><div class="visit-heading"><div><h3>'+escapeHtml(savedReportTitle(appliance,rec))+'</h3><p class="small">'+savedRecordMeta(rec)+'</p></div><details class="action-menu"><summary aria-label="More record actions">⋯</summary><div class="menu-actions"><button class="light" onclick="editRecord(\''+id+'\',\''+rec.id+'\')">Edit</button><button class="danger" onclick="removeRecord(\''+id+'\',\''+rec.id+'\')">Remove</button></div></details></div><p class="visit-excerpt">'+escapeHtml(rec.workPerformed)+'</p>'+
+          (recordedWarranty(rec)?'<p class="small visit-note">Recorded warranty information</p>':'')+(rec.details?.guidance&&!/^not documented/i.test(rec.details.guidance)?'<p class="small visit-note">Follow-up guidance available</p>':'')+
+          '<button class="light report-link" onclick="viewSavedReport(\''+id+'\',\''+rec.id+'\')">View report</button><label class="visit-permission"><input class="visit-selection" type="checkbox" '+(selection.has(rec.id)?"checked":"")+' onchange="selectRecord(\''+rec.id+'\',this.checked)"> Let the assistant use this service record</label></article>').join("")+
+          '</section><section class="hub-card history-consent"><h2>Ask AI</h2><p class="small">Use only the visits you choose, or explicitly ask about the latest saved visits.</p><button class="primary" onclick="navigateTo(\'assistant\',\''+id+'\')">'+(selection.size?"Ask about this history":count>8?"Ask about latest 8 visits":"Ask about all "+count+" visits")+'</button><details'+(state.aiHistorySummary[id]?" open":"")+'><summary>Selected visit summary</summary><p>'+escapeHtml(summaryText)+'</p><button id="btnRefreshSummary" class="light" onclick="refreshAiHistorySummary(\''+id+'\')">Refresh selected</button></details></section>':
+          '<section class="hub-card"><h2>No service record added</h2><p class="small">Save a report or add a visit from another provider.</p><button class="primary" onclick="openAddExternalModal(\''+id+'\')">Add external record</button></section>')+'</div>';
     }
 
     function openAddExternalModal(defaultApplianceId = state.selectedApplianceId) {
@@ -395,7 +314,7 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
           <button type="button" onclick="draftExternal(this)" class="border rounded-xl p-2">Create editable draft</button><p id="extReview" hidden>Review your wording below. Dates, provider and warranty are optional and are never inferred.</p>
           <div>
             <label for="extAppliance" class="block text-[11px] font-semibold text-[#59606B] mb-1">Care item name</label>
-<input id="extAppliance" list="knownProfiles" maxlength="80" required value="${escapeHtml(state.appliances[defaultApplianceId]?.name || '')}" class="w-full border rounded-xl p-2.5"><datalist id="knownProfiles">${Object.values(state.appliances).map(p=>'<option value="'+escapeHtml(p.name)+'">').join('')}</datalist>
+<input id="extAppliance" list="knownProfiles" maxlength="80" required value="${escapeHtml(state.appliances[defaultApplianceId]?careName(state.appliances[defaultApplianceId]):'')}" class="w-full border rounded-xl p-2.5"><datalist id="knownProfiles">${Object.values(state.appliances).map(p=>'<option value="'+escapeHtml(careName(p))+'">').join('')}</datalist>
             <label for="extCategory">Service type (for a new care item)</label><select id="extCategory"><option value="">Keep existing type / not sure</option>${familyOptions.map(o=>`<option value="${o.id}">${escapeHtml(o.title)}</option>`).join("")}<option value="other">Other / unknown</option></select>
           </div>
           <div class="grid grid-cols-2 gap-2.5">
@@ -434,7 +353,7 @@ ${d.example?'<label class="block text-xs"><input type="checkbox" id="includeHist
     function updateExternalFormPresentation(){
       const chosen=$id("extCategory")?.value;
       const name=$id("extAppliance")?.value.trim()||"";
-      const known=Object.values(state.appliances).find(p=>p.name.toLowerCase()===name.toLowerCase());
+      const known=Object.values(state.appliances).find(p=>p.name.toLowerCase()===name.toLowerCase()||careName(p).toLowerCase()===name.toLowerCase());
       const category=known?(known.category||categoryOf(known.name)):(chosen||categoryOf(name));
       const kind=known?careKind(known):familyOptions.find(o=>o.id===category)?.kind;
       $id("extComponentBlock").hidden=!["washer","purifier"].includes(category);

@@ -23,7 +23,7 @@ function categoryOf(name){
 function openWasherReport(){location.hash="care/washer-report";}
 function reportDetails(r){
   return '<dl class="report-spec">'+Object.entries({"Category":r.details.category,"Reported issue":r.details.issue,
-    "Professional finding":r.details.finding,"Reason for replacement":r.details.reason,"Professional reference":r.details.reference,
+    "Professional finding":r.details.finding,"Reason for replacement":r.details.reason,"Professional reference":r.details.reference?(/^Demo professional [a-f0-9]{8}$/i.test(r.details.reference)?"Previous demo professional":r.details.reference):"",
     "Care guidance":r.details.guidance,...(r.details.fields||{})}).filter(([k,v])=>v).map(([k,v])=>'<div><dt>'+escapeHtml(k)+'</dt><dd>'+escapeHtml(v)+'</dd></div>').join("")+'</dl>';
 }
 function washerReportView(){
@@ -46,7 +46,8 @@ function careName(p){
   // Hide only the exact legacy generated suffix, never a user-selected name.
   const pattern=/ · [a-f0-9]{8}$/i;
   const option=familyOptions.find(o=>o.id===p.category);
-  return option&&p.name.startsWith(option.title+" · ")&&pattern.test(p.name)?p.name.replace(pattern,""):p.name;
+  const isGenerated=pattern.test(p.name)&&p.records.some(r=>p.name.endsWith(" · "+r.id.slice(0,8)));
+  return isGenerated&&(!option||p.name.startsWith(option.title+" · "))?p.name.replace(pattern,""):p.name;
 }
 function futureCareDate(value,asOf=today()){return typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&value>=asOf;}
 function upcomingDates(p,asOf=today()){return [p.reminder,p.planDate].filter(v=>futureCareDate(v,asOf)).sort();}
@@ -89,7 +90,7 @@ function editAppliance(id=null){
   if(hasVisits)$id("applianceForm").querySelector("h2").after(node("p","Rename this item without changing its service type or saved history."));
   $id("applianceForm").onsubmit=e=>{
     e.preventDefault();const name=$id("applianceLabel").value.trim(),kind=$id("applianceCategory").value;
-    if(!name||Object.values(state.appliances).some(item=>item.id!==id&&item.name.toLowerCase()===name.toLowerCase())){showToast("Choose a distinct care item label.");return;}
+    if(!name||Object.values(state.appliances).some(item=>item.id!==id&&(item.name.toLowerCase()===name.toLowerCase()||careName(item).toLowerCase()===name.toLowerCase()))){showToast("Choose a distinct care item label.");return;}
     if(commit(data=>{const item=data.appliances[id]||profileFor(data,name);
       // Freeze inferred legacy category before renaming; never reclassify a saved visit.
       if(hasVisits){item.category=item.category||category;item.kind=careKind(item);}
@@ -106,7 +107,7 @@ function editHubPlan(id){
   const p=state.appliances[id];if(!p)return;
   const pro=(p.records.find(r=>r.details?.reference && r.details.reference===p.preferredPro)||p.records.find(r=>r.details?.reference))?.details?.reference;
   openInAppModal('<form id="hubPlanForm" class="hub-report"><h2>Plan care</h2><p class="dialog-subtitle">'+escapeHtml(careName(p))+'</p><p>Choose your own dates. No appointment or notification is created.</p><label>Reminder date<input type="date" id="hubReminder" min="'+today()+'" value="'+escapeHtml(p.reminder||"")+'"></label><label>Tentative service date<input type="date" id="hubPlanDate" min="'+today()+'" value="'+escapeHtml(p.planDate||"")+'"></label>'+
-    (pro?'<label><input type="checkbox" id="hubPro" '+(p.preferredPro?'checked':'')+'> Prefer '+escapeHtml(pro)+' for a future visit</label>':'')+
+    (pro?'<label><input type="checkbox" id="hubPro" '+(p.preferredPro?'checked':'')+'> Prefer previous professional for a future visit</label>':'')+
     '<div class="dialog-actions"><button class="primary">Save plan</button><button type="button" class="danger" id="clearHubPlan">Clear plan</button></div></form>');
   function save(clear){
     if(!clear && [$id("hubReminder").value,$id("hubPlanDate").value].some(v=>v&&!futureCareDate(v))){showToast("Choose today or a future date.","error");return;}
@@ -121,12 +122,12 @@ function renderHubOverview(){
   const upcoming=upcomingProfiles(profiles);
   $id("homeUpcoming").innerHTML=upcoming.length?'<h2>Upcoming care</h2>'+upcoming.slice(0,3).map(planLine).join("")+(upcoming.length>3?'<a class="text-link" href="#care">View all upcoming care ›</a>':"")+'<small>Personal dates only · no notifications or reservations.</small>':"";
   const recent=profiles.flatMap(p=>p.records.map(v=>({p,v}))).sort((a,b)=>(b.v.date||"").localeCompare(a.v.date||"")).slice(0,3);
-  $id("homeRecent").innerHTML=recent.length?'<h2>Recent saved reports</h2>'+recent.map(({p,v})=>'<button class="hub-row" onclick="navigateTo(\'history\',\''+p.id+'\')"><span><b>'+escapeHtml(careName(p))+'</b><small>'+escapeHtml(v.date||"Date unknown")+' · '+escapeHtml(v.source)+'</small></span> ›</button>').join(""):"";
+  $id("homeRecent").innerHTML=recent.length?'<h2>Recent saved reports</h2>'+recent.map(({p,v})=>'<button class="hub-row" onclick="viewSavedReport(\''+p.id+'\',\''+v.id+'\')"><span><b>'+escapeHtml(careName(p))+'</b><small>'+escapeHtml(v.date||"Date unknown")+' · '+escapeHtml(v.source)+'</small></span> ›</button>').join(""):"";
   $id("homeSaved").innerHTML='<h2>Saved care items</h2>'+(profiles.length?profiles.slice(0,3).map(p=>'<button class="hub-row" onclick="navigateTo(\'history\',\''+p.id+'\')"><span><b>'+escapeHtml(careName(p))+'</b><small>'+p.records.length+' saved visits</small></span> ›</button>').join(""):'<p class="hub-empty">Your saved care records will appear here after your first report.</p>')+
     (profiles.length>3?'<a class="text-link" href="#care">View all care items ›</a>':"");
   $id("profileSettings").innerHTML='<div class="hub-card"><h2>Service preferences</h2><p>Choose a timing or communication preference for care advice.</p>'+
     ['Morning','Afternoon','Explain options first','Fragrance-free products'].map(v=>'<label class="hub-choice"><input type="checkbox" value="'+v+'" '+(state.personalCarePreferences.includes(v)?'checked':'')+'> '+v+'</label>').join("")+
-    '</div><section class="hub-card settings-group"><h2>Preferred professionals</h2>'+(profiles.some(p=>p.preferredPro)?profiles.filter(p=>p.preferredPro).map(planLine).join(""):'<p>No preferred professionals saved. Choose one from a saved service in My Care.</p><a class="text-link" href="#care">Go to My Care ›</a>')+'</section><section class="hub-card settings-group"><h2>Data & privacy</h2><p>Stored in this browser on this device. Use only non-sensitive service details.</p><button class="settings-row" onclick="openExportModal()">Export summary <span>›</span></button></section><section class="hub-card settings-group"><h2>About this prototype</h2><p>Independent educational prototype for a NextLeap graduation project. Not an official Urban Company application. Service reports and booking outcomes are simulated; no real bookings, payments, professional allocation or notifications occur. Saved records stay in this browser. Live AI uses bounded service signals, not unrestricted personal records.</p><a class="text-link" href="#evaluator">Project information ›</a></section><section class="hub-card settings-group"><h2>Delete your information</h2><p>Removes saved care items and preferences from this browser.</p><button class="danger" onclick="resetDemoData()">Delete local data</button></section>';
+    '</div><section class="hub-card settings-group"><h2>Preferred professionals</h2>'+(profiles.some(p=>p.preferredPro)?profiles.filter(p=>p.preferredPro).map(p=>'<button class="hub-row" onclick="editHubPlan(\''+p.id+'\')"><span class="row-copy"><b>'+escapeHtml(careName(p))+'</b><small>Previous professional preferred</small></span> ›</button>').join(""):'<p>No preferred professionals saved. Choose one from a saved service in My Care.</p><a class="text-link" href="#care">Go to My Care ›</a>')+'</section><section class="hub-card settings-group"><h2>Data & privacy</h2><p>Stored in this browser on this device. Use only non-sensitive service details.</p><button class="settings-row" onclick="openExportModal()">Export summary <span>›</span></button></section><section class="hub-card settings-group"><h2>About this prototype</h2><p>Independent educational prototype for a NextLeap graduation project. Not an official Urban Company application. Service reports and booking outcomes are simulated; no real bookings, payments, professional allocation or notifications occur. Saved records stay in this browser. Live AI uses bounded service signals, not unrestricted personal records.</p><a class="text-link" href="#evaluator">Project information ›</a></section><section class="hub-card settings-group"><h2>Delete your information</h2><p>Removes saved care items and preferences from this browser.</p><button class="danger" onclick="resetDemoData()">Delete local data</button></section>';
   $id("profileSettings").querySelectorAll("input").forEach(box=>box.onchange=()=>{
     commit(data=>{data.personalCarePreferences=data.personalCarePreferences.filter(v=>v!==box.value);
       if(box.checked)data.personalCarePreferences.push(box.value);});renderHubOverview();

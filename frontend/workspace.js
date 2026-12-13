@@ -179,8 +179,8 @@ function startCareChat(mode){
     const id=state.selectedApplianceId, ids=[...selection];
     closeInAppModal();reset();location.hash="ask";route();
     hubConversation={category:state.appliances[id].category||categoryOf(state.appliances[id].name),profile:id,ids,signals:[],component:"unknown"};
-    $("#thread").replaceChildren();bubble("Care assistant","Using the selected visits for "+state.appliances[id].name+". What would you like to check?");
-    const bar=$("#contextBar");bar.hidden=false;bar.replaceChildren(node("span","Using selected history · "+state.appliances[id].name));
+    $("#thread").replaceChildren();bubble("Care assistant","Using the selected visits for "+careName(state.appliances[id])+". What would you like to check?");
+    const bar=$("#contextBar");bar.hidden=false;bar.replaceChildren(node("span","Using selected history · "+careName(state.appliances[id])+" · "+ids.length+" visit(s)"));
     const remove=node("button","Remove history");remove.onclick=()=>reset();bar.append(remove);
     choices(["Warranty information","Last selected visit","Care guidance"]);return;
   }

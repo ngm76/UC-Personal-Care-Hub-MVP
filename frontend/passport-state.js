@@ -74,8 +74,8 @@ function navigateTo(screen,id=null){
 }
 function selectedHistory(){
   const p=state.appliances[state.selectedApplianceId];
-  return {profile:p.name,records:p.records.filter(r=>selection.has(r.id)).map(r=>({
-    profile:p.name,date:r.date,source:r.source,work:r.workPerformed,parts:r.partsRecorded||"Not documented.",
+  return {profile:careName(p),records:p.records.filter(r=>selection.has(r.id)).map(r=>({
+    profile:careName(p),date:r.date,source:r.source,work:r.workPerformed,parts:r.partsRecorded||"Not documented.",
     warranty:r.warrantyFlag||"Not documented.",notes:r.notes||"Not documented."}))};
 }
 function selectRecord(id,checked){
@@ -217,11 +217,11 @@ function submitExternalRecord(e){
   if(!name||!work){showToast("Enter a profile and work performed.");return;}
   let profileId;
   const requested=$id("extCategory")?.value||"";
-  const existing=Object.values(state.appliances).find(p=>p.name.toLowerCase()===name.toLowerCase());
+  const existing=Object.values(state.appliances).find(p=>p.name.toLowerCase()===name.toLowerCase()||careName(p).toLowerCase()===name.toLowerCase());
   const existingKind=existing&&(existing.category||categoryOf(existing.name));
   if(existing && existing.records.length && requested && requested!==existingKind){showToast("This subject has a different service type. Choose a new label for the new subject.");return;}
   if(commit(data=>{
-    const p=profileFor(data,name);profileId=p.id;
+    const p=existing?data.appliances[existing.id]:profileFor(data,name);profileId=p.id;
     if(requested && (!existing || !p.records.length)){
       p.category=requested;p.kind=familyOptions.find(o=>o.id===requested)?.kind||"asset";
     }
