@@ -52,6 +52,21 @@ function familyButton(label,fn){
   const btn=document.createElement("button");btn.type="button";btn.className=/^(Back|Cancel|Leave|Close)/.test(label)?"light":"primary";btn.textContent=label;btn.onclick=fn;return btn;
 }
 function familyParagraph(text){const p=document.createElement("p");p.textContent=text;return p;}
+// Public catalogue navigation uses the verified snapshot URL only, never model text.
+function serviceCatalogueLink(option){
+  if(!option||!option.url)return null;
+  let url;try{url=new URL(option.url);}catch{return null;}
+  if(url.protocol!=="https:"||url.hostname!=="www.urbancompany.com"||url.username||url.password||url.port)return null;
+  const a=document.createElement("a");a.href=url.href;a.target="_blank";a.rel="noopener noreferrer";a.referrerPolicy="no-referrer";
+  a.className="service-catalogue-link";a.textContent="View on Urban Company ↗";a.setAttribute("aria-label","View "+option.title+" on Urban Company (opens in a new tab)");
+  return a;
+}
+function serviceCataloguePanel(option){
+  const panel=document.createElement("div");panel.className="service-catalogue-panel";
+  const link=serviceCatalogueLink(option);
+  if(link)panel.append(link,familyParagraph("Official service page · "+option.city+" reference. Confirm local availability and scope."));
+  return panel;
+}
 function familyGroup(name){
   const body=document.createElement("div");
   familyOptions.filter(x=>x.family===name).forEach(option=>{const button=familyButton(option.title,()=>openFamilyOption(option.id));button.className="hub-row";body.append(button);});
@@ -75,10 +90,9 @@ async function openFamilyOption(id,installation=false,context={}){
   if(context.profileId&&(!fromPlan||(fromPlan.category||categoryOf(fromPlan.name))!==id)){showToast("This care item no longer matches the service.");return;}
   try{if(!familyOptions.length)await loadFamilyOptions();}catch{showToast("Catalogue unavailable. Try again.");return;}
   const option=familyOptions.find(x=>x.id===id);if(!option){showToast("No matching reference option.");return;}
-  const body=document.createElement("div"),source=document.createElement("a");
-  source.href=option.url;source.target="_blank";source.rel="noopener noreferrer";source.textContent="UC listing reference · "+option.city+" · checked "+option.checked;
-  const reference=document.createElement("details"),referenceTitle=document.createElement("summary");referenceTitle.textContent="Service reference and limits";reference.append(referenceTitle,familyParagraph(option.scope_basis),...option.supported_tasks.map(v=>familyParagraph("Supported scope · "+v)),...option.exclusions.map(v=>familyParagraph("Limits · "+v)),source);
-  body.append(familyParagraph(option.scope),reference);
+  const body=document.createElement("div");
+  const reference=document.createElement("details"),referenceTitle=document.createElement("summary");referenceTitle.textContent="Service reference and limits";reference.append(referenceTitle,familyParagraph(option.scope_basis),...option.supported_tasks.map(v=>familyParagraph("Supported scope · "+v)),...option.exclusions.map(v=>familyParagraph("Limits · "+v)),familyParagraph("Official reference checked "+option.checked));
+  body.append(familyParagraph(option.scope),serviceCataloguePanel(option),reference);
   const prefs=preferenceChoices(option,body,context.preferences||[]);
   if(fromPlan)body.append(familyParagraph("Care item: "+careName(fromPlan)+(futureCareDate(fromPlan.planDate)?" · tentative date "+fromPlan.planDate:"")));
   body.append(familyButton("Preview demonstration booking",()=>familyPreview(option,installation,{...context,preferences:prefs.filter(b=>b.checked).map(b=>b.value)})),
@@ -88,7 +102,7 @@ async function openFamilyOption(id,installation=false,context={}){
 function familyPreview(option,installation,context={}){
   const body=document.createElement("div"),label=document.createElement("label"),select=document.createElement("select");
   body.append(familyParagraph(option.title+(installation&&["washer","purifier"].includes(option.id)?" · Installation enquiry":"")),
-    familyParagraph("Demo only · no real appointment or payment."));
+    familyParagraph("Demo only · no real appointment or payment."),serviceCataloguePanel(option));
   label.textContent="Care item (optional)";const none=document.createElement("option");none.value="";none.textContent="No saved care item";select.append(none);
   compatibleProfiles(option.id).forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=careName(p);select.append(o);});
   select.value=context.profileId||"";label.append(select);body.append(label);

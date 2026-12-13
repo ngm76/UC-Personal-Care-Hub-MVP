@@ -412,7 +412,7 @@ function renderAdvisorReply(text,a,request,records){
     if(a.outcome==="Possible service option"){
       const preview=node("button","View service");preview.className="primary";
       const option=familyOptions.find(o=>o.id===a.service_id&&o.id===request.category);
-      if(option){preview.onclick=()=>openFamilyOption(option.id,request.signals.includes("installation"));card.append(preview);}
+      if(option){preview.onclick=()=>openFamilyOption(option.id,request.signals.includes("installation"));card.append(preview,serviceCataloguePanel(option));}
     }
     appendCatalogueReference(card,text,a);
     card.append(brief);

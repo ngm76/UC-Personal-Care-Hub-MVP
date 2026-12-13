@@ -106,11 +106,16 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
         if(c.external)assert.equal(external.href,c.external);
         if(c.prompt==="Bed bugs")assert.equal(external.href,"https://www.urbancompany.com/discovery");
       }else assert.equal(external,null,"Unrequested external reference");
+      const matchedLink=await evaluate("(()=>{const a=document.querySelector('#thread .hub-answer:last-child .service-catalogue-link');return a?{href:a.href,target:a.target,rel:a.rel}:null;})()");
+      if(c.tool==="get_service_options"){
+        assert.ok(matchedLink&&matchedLink.target==="_blank"&&matchedLink.rel.includes("noreferrer"));
+        assert.equal(matchedLink.href,await evaluate("familyOptions.find(o=>o.id==="+JSON.stringify(c.category)+").url"));
+      }else assert.equal(matchedLink,null,"No supported-service link without a validated selection");
     }
     // For new sourced options, verify the actual latest card opens exactly its
     // server-approved listing and demonstration preview. No real booking,
     // provider call or persistent record is created by these checks.
-    if(pass && c.tool==="get_service_options" && await evaluate("familyOptions.some(o=>o.id==="+JSON.stringify(c.category)+"&&!!o.match)")){
+    if(pass && c.tool==="get_service_options" && await evaluate("familyOptions.some(o=>o.id==="+JSON.stringify(c.category)+"&&(!!o.match||o.id==='washer'))")){
       const title=await evaluate("familyOptions.find(o=>o.id==="+JSON.stringify(c.category)+").title");
       await evaluate("[...document.querySelectorAll('#thread .hub-answer:last-child button')].find(b=>b.textContent==='View service').click()");
       await waitFor("!document.querySelector('#inAppModalBackdrop').classList.contains('hidden') && !!document.querySelector('#familyBody')");
@@ -119,6 +124,7 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
       await evaluate("[...document.querySelectorAll('#familyBody button')].find(b=>b.textContent==='Preview demonstration booking').click()");
       assert.ok(await evaluate("document.querySelector('#familyBody').innerText.includes("+JSON.stringify(title)+")"));
       assert.ok(await evaluate("document.querySelector('#familyBody').innerText.includes('Demo only')"));
+      assert.equal(await evaluate("document.querySelector('#familyBody .service-catalogue-link').href"),await evaluate("familyOptions.find(o=>o.id==="+JSON.stringify(c.category)+").url"));
       if(c.prompt==="Bathroom is dirty")await capture("catalogue-bathroom-preview-"+expectedMode,"mobile");
       await evaluate("document.querySelector('#inAppModalContent [aria-label=\"Close dialog\"]').click()");
       await waitFor("getComputedStyle(document.querySelector('#inAppModalBackdrop')).display==='none'");
