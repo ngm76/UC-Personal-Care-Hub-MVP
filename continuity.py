@@ -115,7 +115,7 @@ def decide(d, plan, records, as_of):
     ids = [r.id for r in records]
     if tool == "check_warranty_conditions":
         if d.category not in ("washer", "purifier"):
-            return "Coverage unknown", "This prototype does not establish warranty applicability for this service type. Check the original provider's documented terms.", ids, []
+            return "Coverage unknown", "Review the selected record's documented work and terms below. A matching category or date alone cannot establish coverage; ask the original provider to assess the specific work before arranging another paid visit.", ids, []
         documented = [r for r in records if r.date and r.expires and r.date <= r.expires and r.date <= as_of]
         matching = [r for r in documented if r.covered != "unknown" and r.covered == d.component]
         active = [r for r in matching if as_of <= r.expires]
@@ -138,7 +138,7 @@ def decide(d, plan, records, as_of):
     if tool == "get_service_history":
         return "Service history", "Review the selected visits below. They describe earlier work; the current cause is unknown." if ids else "There are no saved visits for this care item.", ids, ["Check documented warranty"] if ids else []
     if tool == "get_maintenance_guidance":
-        return "Care guidance", "Monitor the recorded symptom as advised in the report." if any(r.guidance=="monitor" for r in records) else "No scheduled maintenance interval is documented. You can choose a personal reminder.", ids, []
+        return "Care guidance", "Monitor the recorded symptom as advised in the report." if any(r.guidance=="monitor" for r in records) else "Review any recorded follow-up guidance below. No scheduled maintenance interval is established by this assistant; choose a personal reminder only if useful.", ids, []
     if tool == "get_customer_preferences":
         return "Your preference", ("Saved preference: " + d.preference + ". Confirm it with the provider.") if d.preference != "unspecified" else "No applicable preference is saved.", [], []
     if tool == "monitor":

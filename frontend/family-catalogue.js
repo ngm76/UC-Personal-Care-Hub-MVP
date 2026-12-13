@@ -56,25 +56,62 @@ function familyGroup(name){
   familyOptions.filter(x=>x.family===name).forEach(option=>{const button=familyButton(option.title,()=>openFamilyOption(option.id));button.className="hub-row";body.append(button);});
   familyModal(name,body);
 }
-async function openFamilyOption(id,installation=false){
+function compatibleProfiles(id){return Object.values(state.appliances).filter(p=>(p.category||categoryOf(p.name))===id);}
+function applicablePreferences(option){
+  const personal=["women_grooming","women_spa","men_grooming","men_massage"].includes(option.id);
+  return ["Morning","Afternoon","Explain options first",...(personal?["Fragrance-free products"]:[])].filter(v=>state.personalCarePreferences.includes(v));
+}
+function preferenceChoices(option,body,selected=[]){
+  const choices=applicablePreferences(option),boxes=[];
+  if(!choices.length)return boxes;
+  const section=document.createElement("section");section.className="report-panel";
+  section.append(familyParagraph("Use saved preferences for this visit?"),familyParagraph("Optional · stays on this device. Not a provider commitment."));
+  choices.forEach(value=>{const label=document.createElement("label"),box=document.createElement("input");box.type="checkbox";box.checked=selected.includes(value);box.value=value;label.append(box,document.createTextNode(value));section.append(label);boxes.push(box);});
+  body.append(section);return boxes;
+}
+async function openFamilyOption(id,installation=false,context={}){
+  const fromPlan=context.profileId&&state.appliances[context.profileId];
+  if(context.profileId&&(!fromPlan||(fromPlan.category||categoryOf(fromPlan.name))!==id)){showToast("This care item no longer matches the service.");return;}
   try{if(!familyOptions.length)await loadFamilyOptions();}catch{showToast("Catalogue unavailable. Try again.");return;}
   const option=familyOptions.find(x=>x.id===id);if(!option){showToast("No matching reference option.");return;}
   const body=document.createElement("div"),source=document.createElement("a");
   source.href=option.url;source.target="_blank";source.rel="noopener noreferrer";source.textContent="UC listing reference · "+option.city+" · checked "+option.checked;
   body.append(familyParagraph(option.scope),familyParagraph(option.scope_basis),source,
     familyParagraph("No actual booking, payment or professional allocation will occur."),
-    familyButton("Preview demonstration booking",()=>familyPreview(option,installation)),
+    );
+  const prefs=preferenceChoices(option,body,context.preferences||[]);
+  if(fromPlan)body.append(familyParagraph("Care item: "+fromPlan.name+(fromPlan.planDate?" · tentative date "+fromPlan.planDate:"")));
+  body.append(familyButton("Preview demonstration booking",()=>familyPreview(option,installation,{...context,preferences:prefs.filter(b=>b.checked).map(b=>b.value)})),
     familyButton("Back to service family",()=>familyGroup(option.family)));
   familyModal(option.title,body,"1 of 4 · Service details");
 }
-function familyPreview(option,installation){
-  const body=document.createElement("div");
+function familyPreview(option,installation,context={}){
+  const body=document.createElement("div"),label=document.createElement("label"),select=document.createElement("select");
   body.append(familyParagraph("Preview only · "+option.title+(installation?" · Installation enquiry":"")),
-    familyParagraph("Confirm only to create a fictional local demonstration reference."),
-    familyButton("Confirm demonstration",()=>{
-      familyBooking={id:crypto.randomUUID(),option,installation,stage:"confirmed"};
+    familyParagraph("Confirm only to create a fictional local demonstration reference."));
+  label.textContent="Care item (optional)";const none=document.createElement("option");none.value="";none.textContent="No saved care item";select.append(none);
+  compatibleProfiles(option.id).forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=p.name;select.append(o);});
+  select.value=context.profileId||"";label.append(select);body.append(label);
+  const proPanel=document.createElement("div");body.append(proPanel);
+  let proBox=null;
+  function updateProfessional(){
+    proPanel.replaceChildren();proBox=null;
+    const p=state.appliances[select.value];
+    if(p?.planDate)proPanel.append(familyParagraph("Tentative date: "+p.planDate+" (not reserved)"));
+    if(p?.preferredPro && p.records.some(r=>r.details?.reference===p.preferredPro)){
+      const label=document.createElement("label");proBox=document.createElement("input");proBox.type="checkbox";proBox.id="bookingPreferredPro";
+      label.append(proBox,document.createTextNode(" Request "+p.preferredPro+" (preference only)"));
+      proPanel.append(label,familyParagraph("No professional has been allocated; availability is unknown."));
+    }
+  }
+  select.onchange=updateProfessional;updateProfessional();
+  const prefs=preferenceChoices(option,body,context.preferences||[]);
+  body.append(familyButton("Confirm demonstration",()=>{
+      const p=compatibleProfiles(option.id).find(p=>p.id===select.value);
+      const requested=proBox?.checked&&p?.records.some(r=>r.details?.reference===p.preferredPro)?p.preferredPro:"";
+      familyBooking={id:crypto.randomUUID(),option,installation,stage:"confirmed",profileId:p?.id||"",preferences:prefs.filter(b=>b.checked&&applicablePreferences(option).includes(b.value)).map(b=>b.value),preferredPro:requested,planDate:p?.planDate||""};
       familyConfirmed();
-    }),familyButton("Cancel preview",()=>openFamilyOption(option.id,installation)));
+    }),familyButton("Cancel preview",()=>openFamilyOption(option.id,installation,context)));
   familyModal("Demonstration booking",body,"2 of 4 · Review booking");
 }
 function familyConfirmed(){
@@ -82,6 +119,9 @@ function familyConfirmed(){
   const body=document.createElement("div");
   body.append(familyParagraph("Demo reference · "+booking.id.slice(0,8)),
     familyParagraph("No service has been reserved."),
+    ...(booking.planDate?[familyParagraph("Tentative date · "+booking.planDate+" (not reserved)")]:[]),
+    ...(booking.preferredPro?[familyParagraph("Requested professional · "+booking.preferredPro+" (not allocated)")]:[]),
+    ...(booking.preferences?.length?[familyParagraph("Applied preferences · "+booking.preferences.join(", ")+" (local demo only)")]:[]),
     familyButton("Simulate completed visit",()=>{
       if(booking.stage==="confirmed"){booking.stage="completed";booking.date=today();}
       familyCompletion(booking);
@@ -94,40 +134,129 @@ function familyCompletion(booking){
     familyButton("Review digital report",()=>familyReport(booking)));
   familyModal("Visit completed · demo",body,"4 of 4 · Simulated completion");
 }
-function familyReportFields(option,installation){
-  const unknown="Not documented in this demonstration.";
-  const common={"Service performed":option.title};
-  if(installation)return {...common,"Visit stage":"Installation scope enquiry only","Completed installation":"Not confirmed","Materials":unknown};
-  if(option.kind==="personal")return {...common,"Service preference":unknown,"After-care instructions":unknown};
-  if(option.id==="cleaning")return {...common,"Areas cleaned":"Agreed rooms (fictional); exact areas unknown","Surfaces and exclusions":unknown};
-  if(option.id==="pest")return {...common,"Treatment area":"Kitchen and bathroom (fictional)","Provider precautions":unknown,"Follow-up window":unknown};
-  if(option.kind==="project")return {...common,"Project stage":"Consultation only","Materials applied":"No application recorded","Provider terms":unknown};
-  if(option.kind==="space")return {...common,"Fixture or area":unknown,"Work scope":option.scope,"Materials":unknown};
-  return {...common,"Asset and model":unknown,"Reported issue":unknown,"Parts and replacement reason":unknown};
+// Fictional visit fixtures, not Urban Company warranty or catalogue claims.
+const demoVisitFixtures={
+  "ac": [
+    "Cooling assessment; observed weak cooling during the fictional visit.",
+    "Temperature difference was not recorded.",
+    "No replacement recorded.",
+    "Monitor whether weak cooling returns; request an assessment if it does."
+  ],
+  "washer": [
+    "Observed the spin cycle during an assessment; no replacement performed.",
+    "No unusual noise during the fictional check.",
+    "No replacement recorded.",
+    "Monitor for a return of unusual spin noise; no scheduled service required."
+  ],
+  "purifier": [
+    "Assessed the purifier and observed outlet flow.",
+    "Flow was observed; measured rate and model are unknown.",
+    "No filter replacement recorded.",
+    "Monitor for a change in outlet flow; check the original provider's instructions if flow declines."
+  ],
+  "cleaning": [
+    "Cleaned agreed living-room and kitchen surfaces in this fictional visit.",
+    "A marked area was noted; stain removal not confirmed.",
+    "Cleaning supplies used; product names unknown.",
+    "Review the marked area after normal use; arrange further cleaning only if genuinely needed."
+  ],
+  "pest": [
+    "Treated the agreed kitchen and bathroom areas in this fictional visit.",
+    "Treatment product and re-entry interval not recorded.",
+    "Product unknown.",
+    "Consult the original provider's product-specific precautions; do not infer a re-entry interval."
+  ],
+  "women_grooming": [
+    "Eyebrow threading completed in the fictional visit.",
+    "Requested eyebrow shape reviewed.",
+    "Thread used; brand unknown.",
+    "Keep the recorded shape preference for a later visit only if desired."
+  ],
+  "women_spa": [
+    "Relaxation massage completed in the fictional visit.",
+    "Comfort preference was discussed; no medical assessment.",
+    "Product details not recorded.",
+    "Review the recorded comfort preferences before a future optional session."
+  ],
+  "men_grooming": [
+    "Haircut completed in the fictional visit.",
+    "Short sides and longer top recorded as an illustrative finish.",
+    "Product details unknown.",
+    "Use the recorded finish as a reference if another haircut is wanted."
+  ],
+  "men_massage": [
+    "Relaxation massage completed in the fictional visit.",
+    "Pressure preference discussed; no medical outcome.",
+    "Product details unknown.",
+    "Review the recorded comfort preferences before a future optional session."
+  ],
+  "electrician": [
+    "Visually assessed the switchboard; no repair performed.",
+    "Intermittent switch issue recorded; cause unconfirmed.",
+    "No parts fitted.",
+    "If the issue persists, consult a qualified electrician; do not attempt electrical repair."
+  ],
+  "plumber": [
+    "Inspected the kitchen tap during the fictional consultation; no repair performed.",
+    "Drip observed at outlet; cause not confirmed.",
+    "No parts fitted.",
+    "Monitor whether the drip continues; contact the original provider for scope confirmation if needed."
+  ],
+  "carpenter": [
+    "Mounted a wall shelf in this fictional installation.",
+    "Shelf alignment checked; load rating not recorded.",
+    "Mounting screws; specification unknown.",
+    "Monitor for movement; stop using the shelf if loose and seek professional review."
+  ],
+  "painting": [
+    "Reviewed the room walls during a fictional painting consultation.",
+    "Surface marks noted; final scope and quote not recorded.",
+    "No paint applied.",
+    "Review proposed preparation and materials before deciding whether to proceed."
+  ],
+  "waterproofing": [
+    "Inspected visible damp marks during a fictional consultation.",
+    "Source of moisture unconfirmed.",
+    "No treatment applied.",
+    "Monitor whether damp marks spread; seek assessment if they persist."
+  ],
+  "wall_panels": [
+    "Reviewed the proposed wall panel area in a fictional consultation.",
+    "Measurements and final installation scope not confirmed.",
+    "No panels installed.",
+    "Confirm measurements and scope before deciding on installation."
+  ]
+};
+function demoVisit(booking){
+  const option=booking.option,fixture=demoVisitFixtures[option.id],personal=option.kind==="personal";
+  const scopeOnly=booking.installation&&["washer","purifier"].includes(option.id);
+  const [work,finding,materials,guidance]=scopeOnly?["Installation scope assessed; installation not completed.","Model and site requirements not confirmed.","No parts fitted.","Confirm installation scope with the provider if still needed."]:fixture;
+  const warranty=option.id==="carpenter"&&!scopeOnly?"Illustrative demo workmanship follow-up: shelf mounting only; original provider review required. No expiry documented. Not UC terms.":"Not documented.";
+  return {work,finding,materials,guidance,warranty,fields:{"Service performed":option.title,"Professional observation":finding,...(!personal?{"Parts or materials":materials}:{}),...(booking.preferences?.length?{"Customer-selected preferences":booking.preferences.join(", ")}:{})}};
 }
 function familyReport(booking){
   if(booking.stage!=="completed")return;
   const option=booking.option,body=document.createElement("div");
   const saved=Object.values(state.appliances).find(p=>p.records.some(r=>r.id===booking.id));
-  const work=booking.installation?"Installation enquiry assessed in the demonstration; completed installation not documented.":option.work;
-  const fields=familyReportFields(option,booking.installation);
+  const visit=demoVisit(booking),work=visit.work,fields=visit.fields;
   const details=document.createElement("dl");details.className="report-spec";
   Object.entries(fields).forEach(([key,value])=>{const item=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=key;dd.textContent=value;item.append(dt,dd);details.append(item);});
   const summary=document.createElement("section");summary.className="report-panel";
   summary.append(familyParagraph("Simulated visit · "+booking.date),familyParagraph("Work recorded"),familyParagraph(work));body.append(summary);
   const panel=document.createElement("section");panel.className="report-panel";panel.append(familyParagraph("Service details"),details);body.append(panel);
   const next=document.createElement("section");next.className="report-panel";
-  next.append(familyParagraph("Next steps"),familyParagraph("No documented maintenance interval. Choose a personal reminder only if useful."));
-  if(option.kind!=="personal")next.append(familyParagraph("Warranty and materials not documented."));
+  next.append(familyParagraph("Recorded follow-up guidance (fictional)"),familyParagraph(visit.guidance),familyParagraph("No scheduled maintenance interval documented. Choose a personal reminder only if useful."));
+  next.append(familyParagraph("Recorded warranty terms · "+visit.warranty));
   next.append(familyParagraph("No actual UC transaction or retention event."));body.append(next);
   if(saved){body.append(familyButton("View saved history",()=>navigateTo("history",saved.id)));}
   else {
     const label=document.createElement("label"),select=document.createElement("select");
     label.textContent="Save to a care item (optional) ";
     const newOption=document.createElement("option");newOption.value="";newOption.textContent="Create a new care item";select.append(newOption);
-    Object.values(state.appliances).filter(p=>p.category===option.id).forEach(p=>{
+    compatibleProfiles(option.id).forEach(p=>{
       const o=document.createElement("option");o.value=p.id;o.textContent=p.name;select.append(o);
     });
+    if(compatibleProfiles(option.id).some(p=>p.id===booking.profileId))select.value=booking.profileId;
     label.append(select);body.append(label,familyParagraph("Saved information is visible to anyone using this browser profile."));
     body.append(familyButton("Confirm and save report",()=>{
       let profileId;
@@ -135,9 +264,9 @@ function familyReport(booking){
         const existing=Object.values(data.appliances).find(p=>p.records.some(r=>r.id===booking.id));
         if(existing){profileId=existing.id;return;}
         let p=data.appliances[select.value];
-        if(select.value && (!p||p.category!==option.id))throw Error("Invalid subject");
+        if(select.value && (!p||(p.category||categoryOf(p.name))!==option.id))throw Error("Invalid subject");
         if(!p){const id=crypto.randomUUID();p={id,name:option.title+" · "+booking.id.slice(0,8),category:option.id,kind:option.kind,records:[]};data.appliances[id]=p;}
-        profileId=p.id;p.records.push({id:booking.id,date:booking.date,source:"Simulated report",workPerformed:work,partsRecorded:"Not documented.",warrantyFlag:"Not documented.",notes:"Fictional visit. No scheduled interval documented.",details:{category:option.title,reference:"Demo professional "+booking.id.slice(0,8),guidance:"No documented interval.",fields},catalogueId:option.id});
+        profileId=p.id;p.records.push({id:booking.id,date:booking.date,source:"Simulated report",workPerformed:work,partsRecorded:visit.materials,warrantyFlag:visit.warranty,notes:"Fictional visit. No scheduled interval documented.",details:{category:option.title,reference:"Demo professional "+booking.id.slice(0,8),guidance:visit.guidance,fields},catalogueId:option.id});
       })){showToast("Demo report saved.");navigateTo("history",profileId);}
     }),familyButton("Leave without saving",()=>closeInAppModal()));
   }

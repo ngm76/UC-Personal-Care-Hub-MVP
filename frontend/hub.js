@@ -47,10 +47,21 @@ function careMark(kind){
   const symbols={asset:"M4 3h16v18H4Z M4 8h16 M16 14a4 4 0 1 1-8 0 4 4 0 1 1 8 0",space:"M3 11 12 3l9 8 M5 10v10h14V10",personal:"M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 8 0 0 1 16 0",project:"M3 8l9-5 9 5-9 5Z M3 12l9 5 9-5 M3 16l9 5 9-5",clock:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l4 2",shield:"M12 2l8 3v6c0 5-4 8-8 11-4-3-8-6-8-11V5Z M9 12l2 2 4-5",report:"M6 3h9l4 4v14H6Z M14 3v5h5 M9 12h7 M9 16h5"};
   return '<span class="care-mark care-mark-'+(symbols[kind]?kind:"asset")+'" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="'+(symbols[kind]||symbols.asset)+'"/></svg></span>';
 }
+function openPlannedService(id){
+  const p=state.appliances[id];if(!p)return;
+  const category=p.category||categoryOf(p.name);
+  if(!familyCategorySupported(category)){showToast("No matching reference service. Browse Home to choose a service.");return;}
+  openFamilyOption(category,false,{profileId:id});
+}
+function documentedGuidance(p){
+  const record=p.records.find(r=>r.details?.guidance&&!/^(no documented interval|not documented)/i.test(r.details.guidance));
+  if(!record)return "";
+  return '<article class="care-item"><b>'+escapeHtml(p.name)+'</b><p class="small">'+escapeHtml(record.date||"Date unknown")+' · '+escapeHtml(record.source)+'</p><p>'+escapeHtml(record.details.guidance)+'</p><div class="care-item-actions"><button class="light" onclick="editHubPlan(\''+p.id+'\')">Set reminder</button><button class="light" onclick="navigateTo(\'history\',\''+p.id+'\')">View report</button></div>'+(familyCategorySupported(p.category||categoryOf(p.name))?'<button class="light" onclick="openPlannedService(\''+p.id+'\')">Explore service if needed</button>':'')+'</article>';
+}
 function planLine(p){
   const info=[p.reminder?"Reminder · "+p.reminder:"",p.planDate?"Tentative visit · "+p.planDate:"",
     p.preferredPro?"Preferred · "+p.preferredPro:""].filter(Boolean).join(" / ");
-  return '<button class="hub-row" onclick="editHubPlan(\''+p.id+'\')">'+careMark("clock")+'<span class="row-copy"><b>'+escapeHtml(p.name)+'</b><small>'+escapeHtml(info||"Set a reminder or tentative visit")+'</small></span> ›</button>';
+  return '<button class="hub-row" onclick="editHubPlan(\''+p.id+'\')">'+careMark("clock")+'<span class="row-copy"><b>'+escapeHtml(p.name)+'</b><small>'+escapeHtml(info||"Set a reminder or tentative visit")+'</small></span> ›</button>'+(p.planDate&&familyCategorySupported(p.category||categoryOf(p.name))?'<button class="light" onclick="openPlannedService(\''+p.id+'\')">Review planned service</button>':'');
 }
 function hubPlans(){
   const profiles=Object.values(state.appliances);
@@ -87,7 +98,7 @@ function editHubPlan(id){
     '<div class="dialog-actions"><button class="primary">Save plan</button><button type="button" class="light" onclick="closeInAppModal()">Close</button><button type="button" class="danger" id="clearHubPlan">Clear plan</button></div></form>');
   function save(clear){
     if(!commit(data=>{const dest=data.appliances[id];dest.reminder=clear?"":$id("hubReminder").value;
-      dest.planDate=clear?"":$id("hubPlanDate").value;dest.preferredPro=!clear&&$id("hubPro")?.checked?pro:"";}))return;
+      dest.planDate=clear?"":$id("hubPlanDate").value;if(!clear)dest.preferredPro=$id("hubPro")?.checked?pro:"";}))return;
     closeInAppModal();render();renderHubOverview();showToast(clear?"Plan cleared.":"Plan saved on this device.","success");
   }
   $id("hubPlanForm").onsubmit=e=>{e.preventDefault();save(false);};$id("clearHubPlan").onclick=()=>save(true);
@@ -179,7 +190,15 @@ async function sendHubTurn(text){
       if(scope.length)card.append(node("p",scope.join(" · ")));
     }else card.append(node("p",a.message));
     const supporting=records.filter(r=>a.evidence.includes(r.id));
-    supporting.forEach(r=>card.append(node("p",r.date+" · "+r.source+" · "+r.workPerformed)));
+    supporting.forEach(r=>{
+      card.append(node("p",r.date+" · "+r.source+" · "+r.workPerformed));
+      if(a.tool==="get_maintenance_guidance"&&r.details?.guidance)card.append(node("p","Recorded guidance · "+r.details.guidance));
+      if(a.tool==="check_warranty_conditions"&&r.warrantyFlag)card.append(node("p","Recorded terms · "+r.warrantyFlag+(r.expires?" · Recorded expiry "+r.expires:" · No recorded expiry")));
+    });
+    if(a.tool==="get_customer_preferences"){
+      const option=familyOptions.find(o=>o.id===request.category);
+      if(option)applicablePreferences(option).forEach(v=>card.append(node("p","Saved locally · "+v+" (optional at booking)")));
+    }
     const brief=node("button","Review service brief");brief.className="light";brief.onclick=()=>{setBrief([["Request",text],["Next step",a.message],...supporting.map(r=>[r.date||"Undated visit",r.source+" · "+r.workPerformed])]);$id("brief").showModal();};
     if(a.outcome==="Possible service option"){
       const preview=node("button","View service");preview.className="primary";

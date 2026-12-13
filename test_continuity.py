@@ -91,6 +91,19 @@ class ContinuityTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValidationError):
             self.request(["noise"], private_notes="canary")
 
+    async def test_non_appliance_recovery_and_preference_privacy(self):
+        visit=self.visit.model_copy(update={"category":"carpenter","covered":"unknown"})
+        other=self.visit.model_copy(update={"category":"plumber"})
+        d=self.request(["coverage"],category="carpenter",visits=[visit,other],preference="fragrance-free")
+        with patch("continuity.completion",return_value=('{"tool":"check_warranty_conditions","appliance":"carpenter"}',{})) as call:
+            result=await hub.advise(d,True)
+            self.assertEqual(result.outcome,"Coverage unknown")
+            self.assertEqual(result.evidence,[visit.id])
+            prompt=call.call_args.args[2]
+            self.assertNotIn("fragrance-free",prompt)
+            self.assertNotIn(visit.id,prompt)
+            self.assertNotIn(visit.expires,prompt)
+
     async def test_invalid_tool_scope_and_malformed_replies(self):
         for raw in ['{}','{"tool":"get_service_history","appliance":"purifier"}',
                     '{"tool":"get_service_options","appliance":"washer"}','{"tool":"invent","appliance":"washer"}']:
