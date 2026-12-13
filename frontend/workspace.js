@@ -243,6 +243,8 @@ async function sendCare(question){
 }
 async function sendTurn(text){
   text=text.trim();if(!text||busy)return;message.value=text;keepComposerVisible();
+  // Immediate hazards never need AI consent, server mode discovery or model tokens.
+  if(immediateCareHazard(text)){session=null;legacyTopic=null;careContext=null;resetHubConversation();$("#answer").hidden=true;$("#contextBar").hidden=true;sendHubTurn(text);return;}
   // Query server mode before dispatch: live requests do not go through the
   // legacy category router. Explicit local preference-only view remains offline.
   busy=true;let live=false;

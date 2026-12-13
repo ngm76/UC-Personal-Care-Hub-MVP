@@ -43,7 +43,7 @@ export async function verifySemantic({evaluate,waitFor,capture,cdp,origin}){
     const original=window.fetch;
     window.fetch=async (...args)=>{
       const r=await original(...args);
-      if(String(args[0]).endsWith("/api/semantic"))window.semanticEvidence.push({status:r.status,...await r.clone().json()});
+      if(String(args[0]).endsWith("/api/semantic")||String(args[0]).endsWith("/api/continuity"))window.semanticEvidence.push({status:r.status,...await r.clone().json()});
       return r;
     };
   }.toString()+")()");
@@ -71,7 +71,7 @@ export async function verifySemantic({evaluate,waitFor,capture,cdp,origin}){
       if(providerCalls>0){console.log("Semantic verification: pacing next provider call within token window.");await delay(61000);}
       const pos=await evaluate("window.semanticEvidence.length");
       await evaluate("document.querySelector('#message').value="+JSON.stringify(text)+";document.querySelector('#form').requestSubmit()");
-      if(!await evaluate("semanticConsent")){
+      if(!await evaluate("semanticConsent") && scenario.tool!=="none"){
         await waitFor("!![...document.querySelectorAll('#quick button')].find(b=>b.textContent==='Send to live AI')");
         await evaluate("[...document.querySelectorAll('#quick button')].find(b=>b.textContent==='Send to live AI').click()");
       }

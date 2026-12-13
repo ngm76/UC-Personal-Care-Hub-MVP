@@ -45,6 +45,7 @@ UNSAFE_QUESTION = re.compile(r"\b(?:guarantee\w*|entitle\w*|approved|covered for
 
 
 class SemanticRequest(Strict):
+    consent: Literal[True]
     description: Text
     context: list[Text] = Field(default_factory=list, max_length=4)
     previous_category: core.Category = "unknown"
@@ -175,6 +176,30 @@ def validate_plan(p, text, context):
         raise ValueError("Clarification intent mismatch")
 
 
+def validated_component(plan, d, text, context):
+    # A model-inferred or negated part cannot establish coverage. Prior mention
+    # is eligible only while the current care category remains the same.
+    if plan.component == "unknown":
+        return "unknown"
+    pattern = r"\b(?:bearing|filter|pump|motor)\b"
+    relevant = [text]
+    if d.previous_category == plan.category:
+        relevant += list(reversed(context))
+    for turn in relevant:
+        names = set(re.findall(pattern,turn.lower()))
+        if not names:
+            if re.search(r"\b(?:not sure|don.t know|no idea|unknown)\b",turn,re.I):
+                return "unknown"
+            continue
+        if names != {plan.component}:
+            return "unknown"
+        part = re.escape(plan.component)
+        if re.search(r"\b(?:not|no|isn.t|wasn.t|rather than|except)\b.{0,24}\b"+part+r"\b|\b"+part+r"\b.{0,15}\b(?:isn.t|wasn.t|not the)\b",turn,re.I):
+            return "unknown"
+        return plan.component
+    return "unknown"
+
+
 def safety_answer():
     return SemanticAnswer(outcome="Safety first", message="Stop the activity and keep away from the hazard. Seek qualified help; contact local emergency services if there is immediate danger.", evidence=[], choices=[], tool="none", mode="safety")
 
@@ -239,7 +264,7 @@ async def semantic_advise(d: SemanticRequest, evidence=False):
     # Evidence lookup is independent of model-supplied IDs. Only customer-selected
     # records of the validated category may be retrieved.
     records = selected_records if selected == plan.category else []
-    component = plan.component if re.search(r"\b"+re.escape(plan.component)+r"\b"," ".join([*context,text]),re.I) else "unknown"
+    component = validated_component(plan,d,text,context)
     signals = ["service_request"]
     if plan.work=="installation": signals.append("installation")
     if plan.intent=="scope_question": signals=["scope_question"]

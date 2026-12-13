@@ -8,6 +8,7 @@ const washerVisit = {
     reason:"The bearing was worn during inspection.",reference:"Demo professional W-07",guidance:"Monitor the noise. No scheduled maintenance required."}
 };
 let hubConversation=null,hubVersion=0,semanticTurns=[],semanticQuestion="",semanticTool="none";
+function immediateCareHazard(text){return /\b(?:fire|flames?|smok(?:e|es|ing)|sparks?|sparking|electrocut\w*|electric shock|exposed wir\w*|live wir\w*|gas leak|smell of gas|smell gas|burning smell|bypass|rewire|open.{0,20}motor)\b/i.test(text);}
 function resetHubConversation(){hubConversation=null;semanticTurns=[];semanticQuestion="";semanticTool="none";hubVersion++;}
 window.addEventListener("care-change",()=>{if(hubConversation){reset();}});
 function categoryOf(name){
@@ -154,6 +155,7 @@ function renderHubOverview(){
 // The existing bounded interpreter supplies intent and safety/negation signals.
  // Match verified local catalogue entries by task + object, not an object keyword.
 function interpretHub(text,prior){
+  if(immediateCareHazard(text))return {category:"unknown",signals:["hazard"],component:"unknown"};
   const base=interpretHubLegacy(text,prior);
   const sig=base.signals, s=text.trim();
   // A room-only need maps to the verified customisable package, not a whole-home booking.
@@ -398,7 +400,7 @@ async function sendSemanticTurn(text,{repeat=false,declined=false}={}){
   $id("retry").hidden=true;$id("send").disabled=true;$id("status").textContent="Checking your request…";
   try{
     const resp=await fetch((window.API_ORIGIN||"")+"/api/semantic",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({description:text,context:semanticTurns.slice(-4),previous_category:hubConversation?.category||"unknown",
+      body:JSON.stringify({consent:true,description:text,context:semanticTurns.slice(-4),previous_category:hubConversation?.category||"unknown",
         previous_tool:semanticTool,previous_question:semanticQuestion,selected_category:selectedCategory,visits,
         history_declined:declined||!!hubConversation?.skipHistory}),signal:AbortSignal.timeout(21000)});
     if(!resp.ok){const detail=await resp.json().catch(()=>({}));throw Error(resp.status===422&&typeof detail.detail==="string"?detail.detail:resp.status===429?"The assistant is at its usage limit. Please try later.":"Live AI could not complete the request.");}
