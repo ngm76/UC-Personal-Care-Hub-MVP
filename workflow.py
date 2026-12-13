@@ -124,7 +124,7 @@ class Session:
 
 
 def hazard_in(text):
-    return re.search(r"\b(fire|smoke|sparks?|sparking|electrocut\w*|electric shock|exposed wir\w*|live wir\w*|gas leak|smell of gas|smell gas|burning smell)\b", text, re.I)
+    return re.search(r"\b(fire|flames?|smok(?:e|es|ing)|sparks?|sparking|electrocut\w*|electric shock|exposed wir\w*|live wir\w*|gas leak|smell of gas|smell gas|burning smell)\b", text, re.I)
 
 
 class Workflow:

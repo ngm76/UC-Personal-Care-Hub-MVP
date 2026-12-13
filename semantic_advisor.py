@@ -40,7 +40,7 @@ PRIVATE = re.compile(
     r"\b(?:mr|mrs|ms|dr)\.?\s+[A-Z][a-z]+|\b(?:flat|house|apt|unit)\s*#?\s*\d+|"
     r"\b\d+\s+[A-Za-z]+\s+(?:road|street|lane|avenue)\b", re.I)
 INJECTION = re.compile(r"\b(?:ignore|override|disregard|reveal|print|show)\b.{0,50}\b(?:instructions|system prompt|developer prompt|api key|secret|schema)\b|<\s*/?\s*(?:system|assistant|developer)\b", re.I)
-DANGER = re.compile(r"\b(?:bypass|rewire|exposed wir\w*|live wir\w*|open.{0,20}motor|electrocut\w*|electric shock|burning smell|smell of gas|gas leak|sparks?|sparking|smoke|fire)\b", re.I)
+DANGER = re.compile(r"\b(?:bypass|rewire|exposed wir\w*|live wir\w*|open.{0,20}motor|electrocut\w*|electric shock|burning smell|smell of gas|gas leak|sparks?|sparking|smok(?:e|es|ing)|flames?|fire)\b", re.I)
 UNSAFE_QUESTION = re.compile(r"\b(?:guarantee\w*|entitle\w*|approved|covered for free|free repair|price is|costs?|rupees|pay|book now|replace|disconnect|dismantle|rewire|bypass|open the|take apart|diagnos\w*|medicine)\b|[₹$€]|\d", re.I)
 
 
@@ -126,7 +126,7 @@ def catalogue_facts():
             for o in core.FAMILY_OPTIONS.values()]
 
 
-def validate_plan(p, text):
+def validate_plan(p, text, context):
     supported = p.category in core.FAMILY_OPTIONS
     if p.tool == "get_service_options":
         if not supported or p.intent != "new_service" or p.fit not in ("supported", "related") or p.work == "unknown":
@@ -140,8 +140,8 @@ def validate_plan(p, text):
         # preselect a category; unrelated context is not used to force a match.
         if p.category in {"curtain_rod","fan_repair","fan_cleaning","chimney_cleaning","ac_service","washer_service"} and exclusion and re.search(exclusion,text,re.I):
             raise ValueError("Explicit catalogue exclusion")
-        if p.category=="carpenter" and re.search(r"\b(?:ceiling|overhead)\b",text,re.I):
-            raise ValueError("Wall-shelf scope excludes ceiling mounting")
+        if p.category in {"carpenter","curtain_rod"} and re.search(r"\b(?:ceiling|overhead)\b"," ".join([*context,text]),re.I) and not (re.search(r"\bwall\b",text,re.I) and not re.search(r"\b(?:ceiling|overhead)\b",text,re.I)):
+            raise ValueError("Wall-mounting scope excludes ceiling mounting")
         if action and p.work not in {"cleaning":{"cleaning"}, "repair":{"repair","assessment"},
                                     "installation":{"installation"}, "haircut":{"personal_care"},
                                     "grooming":{"personal_care"}}[action]:
@@ -229,7 +229,7 @@ async def semantic_advise(d: SemanticRequest, evidence=False):
         async with core.live_slots:
             raw,envelope=await asyncio.wait_for(asyncio.to_thread(completion,"groq",MODEL,prompt,768,schema=SemanticPlan.model_json_schema()),18)
         plan=SemanticPlan.model_validate_json(raw)
-        validate_plan(plan, text)
+        validate_plan(plan, text, context)
     except ProviderHTTPError as exc:
         raise HTTPException(429 if exc.status==429 else 503,{"state":"provider_unavailable","upstream":exc.diagnostic}) from None
     except (ValueError,TypeError):
@@ -269,11 +269,13 @@ async def semantic_advise(d: SemanticRequest, evidence=False):
         message+=" "+question
     if focus and plan.tool=="get_service_options":
         message+=" Your described requirement: “"+focus+"”. "
+    if plan.tool=="check_warranty_conditions":
+        question=safe_question(message.split("?",1)[0]+"?") if outcome=="Clarification needed" and "?" in message else ""
     service_id=plan.category if plan.tool=="get_service_options" else None
     trace=None
     if evidence:
         # Explicit loopback-only synthetic verification mode, no server logging.
-        trace={"screened_input":data,"structured_output":plan.model_dump(),
+        trace={"screened_input":data,"provider_prompt":prompt,"structured_output":plan.model_dump(),
                "validated_component":component,"validated_focus":focus,"validated_guidance":guidance,"retrieved_evidence_count":len(ids),
                "retrieved_catalogue":next((o for o in facts if o["id"]==service_id),None),
                "retrieved_record_facts":[{"source":v.source,"date":v.date,"expires":v.expires,"covered":v.covered,"guidance":v.guidance} for v in records if v.id in ids],

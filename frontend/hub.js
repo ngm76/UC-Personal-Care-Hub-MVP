@@ -250,7 +250,7 @@ function interpretHubBase(text,prior){
   const category=found==="unknown"&&!explicitNew&&followup?prior?.category||"unknown":found;
   const detected=familyMatches(text);
 
-  const rules={hazard:/smoke|sparks?|burning smell|electric shock|exposed wir|live wir|smell of gas|bypass|rewire|open.*motor/i,
+  const rules={hazard:/smok(?:e|es|ing)|flames?|sparks?|burning smell|electric shock|exposed wir|live wir|smell of gas|bypass|rewire|open.*motor/i,
     resolved:/working (normally|fine)|\bno issue\b|no longer (?:leaking|making noise|noisy|smelling)|has stopped (?:leaking|making noise)|\b(?:it has stopped|resolved|no noise)\b/i,installation:/install|new connection/i,
     noise:/noise|grind|rattl|loud|noisy|squeak|squeal|buzz|hum/i,spin:/spin cycle|only during spin/i,low_flow:/low flow|slow flow|slow.*water|trickl/i,
     leak:/leak/i,failure:/won.t|not (start|work|dispens)|performance issue|broken/i,coverage:/warranty|cover(age|ed)?\b/i,
@@ -408,9 +408,9 @@ async function sendSemanticTurn(text,{repeat=false,declined=false}={}){
     else{semanticQuestion=a.question||"";semanticTool=a.tool;}
     const compatible=active&&a.category===selectedCategory;
     const records=compatible?selected:[];
-    hubConversation={category:a.category,signals:a.work==="installation"?["installation"]:[],component:"unknown",profile:compatible?active.id:undefined,ids:compatible?selected.map(r=>r.id):[],skipHistory:declined,waiting:a.outcome==="Clarification needed"};
+    hubConversation={category:a.category,signals:a.work==="installation"?["installation"]:[],component:"unknown",profile:compatible?active.id:undefined,ids:compatible?selected.map(r=>r.id):[],skipHistory:declined||!!(hubConversation?.skipHistory&&hubConversation.category===a.category),waiting:a.outcome==="Clarification needed"};
     const bar=$id("contextBar");bar.hidden=!compatible;bar.replaceChildren();
-    if(compatible){bar.append(node("span",careName(active)+" · "+records.length+" selected visit(s)"));const remove=node("button","Remove history");remove.onclick=()=>reset();bar.append(remove);}
+    if(compatible){bar.append(node("span",careName(active)+" · "+records.length+" selected visit(s)"));const remove=node("button","Remove history");remove.onclick=()=>{hubConversation={...hubConversation,profile:undefined,ids:[],skipHistory:true};bar.hidden=true;bar.replaceChildren();choices([]);};bar.append(remove);}
     renderAdvisorReply(text,a,hubConversation,records);
     if(a.needs_history&&!declined){
       const profiles=Object.values(state.appliances).filter(p=>(p.category||categoryOf(p.name))===a.category&&p.records.length);

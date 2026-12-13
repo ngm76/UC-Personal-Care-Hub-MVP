@@ -35,8 +35,10 @@ class SemanticTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(HTTPException) as error:
                     await sem.semantic_advise(sem.SemanticRequest(description=text))
                 self.assertEqual(error.exception.status_code,422)
-            a=await sem.semantic_advise(sem.SemanticRequest(description="My switchboard is sparking"))
-            self.assertEqual(a.mode,"safety");model.assert_not_called()
+            for text in ("My switchboard is sparking","My socket is smoking"):
+                a=await sem.semantic_advise(sem.SemanticRequest(description=text))
+                self.assertEqual(a.mode,"safety")
+            model.assert_not_called()
 
     async def test_history_consent_and_deterministic_warranty(self):
         visit=core.Visit(id="00000000-0000-4000-8000-000000000044",category="washer",source="demo",
@@ -79,3 +81,15 @@ class SemanticTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(a.trace["retrieved_catalogue"]["id"],"sofa_cleaning")
         self.assertEqual(sem.safe_guidance("Ask the provider whether repair is guaranteed."),"")
         self.assertEqual(sem.safe_guidance("Replace the motor now."),"")
+
+    async def test_explicit_scope_exclusions(self):
+        for plan, text, context in [
+            (self.plan(category="curtain_rod",work="installation"),"It is plaster; no fixings",["Fit a track overhead"]),
+            (self.plan(category="chimney_cleaning"),"Clean the chimney motor",[]),
+            (self.plan(category="fan_repair",work="repair"),"Repair my smart fan",[])
+        ]:
+            sem.token_reservations.clear()
+            with patch("semantic_advisor.completion",return_value=(json.dumps(plan),{})):
+                with self.assertRaises(HTTPException) as error:
+                    await sem.semantic_advise(sem.SemanticRequest(description=text,context=context))
+                self.assertEqual(error.exception.status_code,502)
