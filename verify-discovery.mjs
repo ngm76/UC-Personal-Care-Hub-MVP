@@ -67,8 +67,16 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
     if(!Number.isInteger(batch)||batch<1||batch>groups.length)throw Error("Invalid intent batch");
     cases.splice(0,cases.length,...(live?groups[batch-1]:groups.flat()));
   }
-  let failed=0;
+  let failed=0, submitted=0;
   for(const c of cases){
+    // The real HTTP route admits at most 50 requests per rolling minute,
+    // including offline calls. Leave headroom and preserve conversation state.
+    // Never bypass the server limit or retry a rejected provider request.
+    if(!live && submitted>0 && submitted%45===0){
+      console.log("Offline regression: "+submitted+" requests submitted; waiting for the application request window to expire (61 seconds).");
+      await new Promise(resolve=>setTimeout(resolve,61000));
+    }
+    submitted++;
     if(!c.continue)await evaluate("document.querySelector('#reset').click()");
     const n=await evaluate("window.discoveryEvidence.length");
     await evaluate("document.querySelector('#message').value="+JSON.stringify(c.prompt)+";document.querySelector('#form').requestSubmit()");
@@ -77,6 +85,9 @@ export async function verifyDiscovery({evaluate,waitFor,capture,cdp,origin,live}
       await new Promise(r=>setTimeout(r,100));
     }
     const a=await evaluate("window.discoveryEvidence["+n+"] || null");
+    if(a?.status===200 && a.prompt!=="continuity-v4"){
+      throw Error("Unexpected application prompt version: "+a.prompt+". Pull the latest development branch and ensure no stale verification server is running.");
+    }
     const expectedMode=c.tool==="none"?"safety":live?"groq":"offline";
     const card=await evaluate("document.querySelector('#thread .hub-answer:last-child')?.innerText || ''");
     const hasCTA=await evaluate("[...document.querySelectorAll('#thread .hub-answer:last-child button')].some(b=>b.textContent==='View service')");
