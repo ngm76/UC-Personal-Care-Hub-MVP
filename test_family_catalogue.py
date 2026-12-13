@@ -37,6 +37,13 @@ class FamilyCatalogueTests(unittest.IsolatedAsyncioTestCase):
             ("washer",["odor","service_request"],"get_service_options","Washing machine fault assessment"),
             ("unknown",["resolved"],"monitor","no reason"),
             ("unknown",["multiple_tasks"],"clarify","one task"),
+            ("other",["cleaning_task","sofa_context"],"abstain","clean the sofa"),
+            ("other",["cleaning_task","bathroom_context"],"abstain","clean the bathroom"),
+            ("unknown",["bathroom_context","odor"],"clarify","drain or toilet"),
+            ("men_grooming",["scope_unknown","haircut_context"],"clarify","reference option is a haircut for men"),
+            ("other",["unsupported_task","haircut_context"],"abstain","home availability"),
+            ("purifier",["history"],"get_service_history","No saved visit was selected"),
+            ("electrician",["failure","fan_context","service_request"],"get_service_options","Electrician consultation"),
         ]
         for category,signals,tool,fragment in cases:
             with self.subTest(category=category,signals=signals):

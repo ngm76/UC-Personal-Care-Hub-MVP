@@ -71,3 +71,6 @@ Run the dedicated synthetic request/response suite in offline mode with `HUB_VER
 ## Conversation continuity regression
 
 Set `HUB_VERIFY_CONVERSATION=1` with the live flags off, then run `node verify.mjs`. The dedicated suite checks the legacy offline curtain session after recommendations, scope limits, changes of requirement, supported assistant follow-ups, explicit warranty consent, recovery from errors and expired sessions, and composer reachability at 360, 390 and 440px. With both live flags enabled, it executes six bounded Groq continuity turns plus the offline curtain conversation; confirm free-tier quota before running. Reset HUB_VERIFY_CONVERSATION=0 for the standard full suite. Legacy `/api/turn` and `/api/care/assistant` remain offline-only; `/api/continuity` labels the actual execution mode. No raw transcript is sent to Groq.
+
+## Release-blocker regression (continuity-v4)
+Intent batches 11–15 cover soil/stain descriptors, negation, historical repair, bathroom-odor follow-ups, haircut scope and compound tasks. Run the offline intent-only suite first, then live batches individually if within free-tier limits (maximum six turns per batch; no automatic retries). Curtain installation remains explicitly offline and is tested in the conversation suite. Main must not be overwritten: it has two additional supporting-document commits.

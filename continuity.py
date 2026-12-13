@@ -18,11 +18,11 @@ from workflow import Strict
 Category = Literal["washer", "purifier", "ac", "cleaning", "pest", "women_grooming", "women_spa", "men_grooming", "men_massage", "electrician", "plumber", "carpenter", "painting", "waterproofing", "wall_panels", "unknown", "other"]
 FAMILY_OPTIONS = {entry["id"]: entry for entry in json.loads((Path(__file__).parent / "frontend" / "family-catalogue.json").read_text(encoding="utf-8"))}
 Signal = Literal["noise", "low_flow", "leak", "failure", "installation", "recurrence", "coverage",
-                 "resolved", "maintenance", "history", "hazard", "unclear", "spin", "preferences", "unknown_part", "service_request", "scope_unknown", "cleaning_task", "unsupported_repair", "unsupported_task", "multiple_tasks", "fan_context", "tap_context", "odor", "odor_location", "chimney_context", "sofa_context", "ac_context", "washer_context", "purifier_context", "scope_question"]
+                 "resolved", "maintenance", "history", "hazard", "unclear", "spin", "preferences", "unknown_part", "service_request", "scope_unknown", "cleaning_task", "unsupported_repair", "unsupported_task", "multiple_tasks", "fan_context", "tap_context", "odor", "odor_location", "chimney_context", "sofa_context", "ac_context", "washer_context", "purifier_context", "scope_question", "bathroom_context", "haircut_context"]
 Part = Literal["bearing", "filter", "pump", "motor", "unknown"]
 Action = Literal["check_warranty_conditions", "get_service_options", "get_service_history",
                  "get_maintenance_guidance", "get_customer_preferences", "clarify", "monitor", "abstain"]
-PROMPT_VERSION = "continuity-v3"
+PROMPT_VERSION = "continuity-v4"
 CATALOGUE = {
     ("washer", False): "Washing machine fault assessment",
     ("washer", True): "Washing machine installation enquiry",
@@ -149,7 +149,7 @@ def decide(d, plan, records, as_of):
         preference = "" if d.preference=="unspecified" else f" Your saved preference is {d.preference}; confirm it with the provider."
         return "Possible service option", f"{option} · demonstration catalogue. This option fits the appliance and requested work. Confirm scope and local availability; an assessment does not establish a replacement is needed."+preference, [], []
     if tool == "get_service_history":
-        return "Service history", "Review the selected visits below. They describe earlier work; the current cause is unknown." if ids else "There are no saved visits for this care item.", ids, ["Check documented warranty"] if ids else []
+        return "Service history", "Review the selected visits below. They describe earlier work; the current cause is unknown." if ids else "No saved visit was selected for this care item. Would you like to check documented warranty or describe a current issue?", ids, ["Check documented warranty"]
     if tool == "get_maintenance_guidance":
         return "Care guidance", "Monitor the recorded symptom as advised in the report." if any(r.guidance=="monitor" for r in records) else "Review any recorded follow-up guidance below. No scheduled maintenance interval is established by this assistant; choose a personal reminder only if useful.", ids, []
     if tool == "get_customer_preferences":
@@ -157,7 +157,7 @@ def decide(d, plan, records, as_of):
     if tool == "monitor":
         return "No immediate service", "If it is working normally and the issue has stopped, monitor it. There is no reason here to arrange another visit.", [], []
     if tool == "abstain":
-        subjects = {"fan_context":"fan", "tap_context":"tap", "chimney_context":"kitchen chimney", "sofa_context":"sofa or upholstery", "ac_context":"AC", "washer_context":"washing machine", "purifier_context":"water purifier"}
+        subjects = {"fan_context":"fan", "tap_context":"tap", "chimney_context":"kitchen chimney", "sofa_context":"sofa or upholstery", "ac_context":"AC", "washer_context":"washing machine", "purifier_context":"water purifier", "bathroom_context":"bathroom", "haircut_context":"requested haircut"}
         subject = next((label for signal, label in subjects.items() if signal in d.signals), "specific item")
         if "scope_question" in d.signals:
             option = FAMILY_OPTIONS.get(d.category)
@@ -171,9 +171,15 @@ def decide(d, plan, records, as_of):
             return "Outside this catalogue", f"If you're looking to clean the {subject}, I don't have a verified standalone cleaning option for that work here. Confirm the exact scope with the provider; you don't need to book a repair or whole-home clean just for this.", [], []
         if "unsupported_repair" in d.signals:
             return "Outside this catalogue", f"I understand you need the {subject} repaired. I don't have a verified repair option for it here. Check with a provider that handles this specific work before booking anything.", [], []
+        if "haircut_context" in d.signals:
+            return "Outside this catalogue", "The reference lists a haircut for men, not the requested haircut. Check the relevant salon service and home availability with the provider.", [], []
+        if "bathroom_context" in d.signals:
+            return "Outside this catalogue", "I don't have a verified mould or specialist bathroom service here. Confirm the cause and exact work with a suitable provider before booking.", [], []
         return "Outside this catalogue", "I don't have a verified service match for that specific request in this catalogue. Confirm the work with an appropriate provider before booking.", [], []
     if "multiple_tasks" in d.signals:
         return "Clarification needed", "There may be more than one task in your request. Which specific item and work should we look at first?", [], []
+    if "bathroom_context" in d.signals and "odor" in d.signals:
+        return "Clarification needed", "Is the bathroom smell coming from a drain or toilet, or is it a routine cleaning issue? The cause is not established; no need to book a whole-home clean just for this.", [], ["Drain smell", "Routine cleaning", "Not sure"]
     if d.category == "unknown":
         return "Clarification needed", "What would you like done, and to which item or area?", [], []
     if d.category == "electrician":
@@ -186,6 +192,8 @@ def decide(d, plan, records, as_of):
         return "Clarification needed", "What plumbing work is needed? Is there a leak, blockage or another issue?", [], ["Leaking tap", "Blocked drain", "Plumber consultation"]
     if d.category == "pest" and "scope_unknown" in d.signals:
         return "Clarification needed", "Is the pest issue in the kitchen or bathroom? The reference option covers those areas; other treatments are not established.", [], ["Kitchen pest control", "Bathroom pest control", "Other area"]
+    if d.category == "men_grooming" and "haircut_context" in d.signals:
+        return "Clarification needed", "I understand you want a haircut. The reference option is a haircut for men; is that the service you mean? Home availability needs confirmation.", [], ["For men", "For women", "Another haircut"]
     if d.category == "men_grooming" and "scope_unknown" in d.signals:
         return "Clarification needed", "Do you need a haircut or beard-only grooming? Only the haircut option is established here.", [], ["Haircut for men", "Beard only"]
     if d.category == "cleaning" and "scope_unknown" in d.signals:

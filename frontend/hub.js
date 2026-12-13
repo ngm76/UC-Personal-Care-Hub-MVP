@@ -182,16 +182,28 @@ function interpretHubBase(text,prior){
   const found=categoryOf(text);
   // Resolve requested work separately from the mentioned object. No raw text leaves this parser.
   const actionText=text.toLowerCase();
-  const requestedText=actionText.replace(/\b(?:after|since|following|despite)\s+(?:the\s+)?(?:cleaning|being cleaned|washing|a clean)\b/g,"").replace(/\bwashing machines?\b/g,"washer");
+  // Negated or resolved symptoms are not positive service requests. The raw
+  // sentence is still checked for hazards; never suppress a safety signal.
+  const negativeSoil=/\b(?:not|isn.t|aren.t|no longer|wasn.t)\s+(?:very\s+)?(?:dirty|filthy|dusty|greasy|stained|grimy)\b|\bno (?:more )?(?:stains?|dirt|dust|grime)\b|\b(?:stains?|dirt|dust|grime) (?:is|are|has|have) (?:gone|disappeared)\b/i;
+  const soilWords=/\b(?:dirty|filthy|dusty|greasy|grimy|stained|stains?|covered (?:in|with) (?:dust|dirt|grime|grease)|dust build.?up|dirt build.?up)\b/i;
+  const positiveText=actionText.replace(/\b(?:not|isn.t|aren.t|no longer|wasn.t)\s+(?:very\s+)?(?:dirty|filthy|dusty|greasy|stained|grimy)\b|\bno (?:more )?(?:stains?|dirt|dust|grime)\b|\b(?:stains?|dirt|dust|grime) (?:is|are|has|have) (?:gone|disappeared)\b/g,"")
+    .replace(/\b(?:not|isn.t|aren.t|no longer|wasn.t|stopped)\s+(?:leaking|dripping|making (?:a )?noise|noisy|rattling|squeaking)\b|\bno (?:more )?(?:leak|noise|drip)s?\b/g,"");
+  const requestedText=positiveText.replace(/\b(?:after|since|following|despite)\s+(?:the\s+)?(?:cleaning|being cleaned|washing|a clean)\b/g,"").replace(/\bwashing machines?\b/g,"washer");
   const cleanTaskRequested=/\b(?:clean(?:s|ing)?|wash(?:es|ing)?|wipe|dust(?:ing)?|descal(?:e|ing)|scrub|saniti[sz]e|remove (?:the )?(?:stains?|dust|grease))\b/i.test(requestedText)||/\b(?:want|need|needs|like|get|have|arrange)\b.*\b(?:cleaned|washed|dusted|scrubbed|wiped|descaled)\b/i.test(requestedText);
-  const cleanTask=cleanTaskRequested&&!/\b(?:no need (?:for|to)|don.t need|doesn.t need|do not need|not asking for|not for)\b.*\b(?:clean|cleaning|wash|washing|dusting)\b/i.test(requestedText);
+  const soilTask=soilWords.test(positiveText);
+  const cleanTask=(cleanTaskRequested&&!/\b(?:no need (?:for|to)|don.t need|doesn.t need|do not need|not asking for|not for)\b.*\b(?:clean|cleaning|wash|washing|dusting)\b/i.test(requestedText))||soilTask;
   const specificItem=/\b(?:fans?|chimneys?|taps?|faucets?|sinks?|sofas?|couches?|upholstery|curtains?|carpets?|mattress(?:es)?|ovens?|fridges?|refrigerators?|washers?|washing machines?|purifiers?|filters?|ac|air conditioners?)\b/i.test(actionText);
-  const specificClean=specificItem||/\b(?:kitchens?|balcon(?:y|ies)|bedrooms?)\b/i.test(actionText);
-  const wholeHome=/\b(?:whole|entire|full)[ -]?(?:home|house|flat|apartment)\b|\b(?:home|house|apartment|flat) (?:deep )?clean(?:ing)?\b|\bdeep clean\b.*\b(?:home|house|flat|apartment)\b|\bclean (?:my|the) (?:home|house|flat|apartment)\b/i.test(actionText);
-  const repairTask=/\b(?:fix(?:ed|ing)?|repair(?:ed|ing|s)?|mend(?:ed|ing)?|restore(?:d)?|broken|faulty)\b/i.test(actionText);
+  const specificClean=specificItem||/\b(?:kitchens?|balcon(?:y|ies)|bedrooms?|bathrooms?|toilets?)\b/i.test(actionText);
+  const wholeHome=/\b(?:home|house|flat|apartment) (?:deep )?cleaned\b|\b(?:whole|entire|full)[ -]?(?:home|house|flat|apartment)\b|\b(?:home|house|apartment|flat) (?:deep )?clean(?:ing)?\b|\bdeep clean\b.*\b(?:home|house|flat|apartment)\b|\bclean (?:my|the) (?:home|house|flat|apartment)\b/i.test(actionText);
+  const historicalRepair=/\b(?:was|were|had been|got) (?:\w+ )?(?:repaired|serviced|fixed)\b|\b(?:repaired|serviced|fixed) (?:last|yesterday|ago|previously)\b/i.test(actionText);
+  const repairTask=/\b(?:fix(?:ed|ing)?|repair(?:ed|ing|s)?|mend(?:ed|ing)?|restore(?:d)?|broken|faulty)\b/i.test(positiveText)&&!historicalRepair;
   const unsupportedObject=/\b(?:sofas?|couches?|upholstery|chimneys?|dishwashers?|ovens?|fridges?|refrigerators?|dryers?|microwaves?|televisions?|tv|laptops?|phones?)\b/i.test(actionText);
   const fan=/\bfans?\b/i.test(actionText),tap=/\b(?:taps?|faucets?)\b/i.test(actionText);
   const odor=/\b(?:smells?|odou?r|musty|stink(?:s|ing)?|mildew)\b/i.test(actionText);
+  const bathroom=/\b(?:bathrooms?|toilets?)\b/i.test(actionText);
+  const grooming=/\b(?:haircut|hair cut)\b/i.test(actionText);
+  const explicitMen=/\b(?:men|mens|men.s|male|man|boy|boys)\b/i.test(actionText);
+  const explicitWomen=/\b(?:women|womens|women.s|female|woman|girl|girls|ladies)\b/i.test(actionText);
   const objectSignal=fan?"fan_context":tap?"tap_context":/\bchimneys?\b/i.test(text)?"chimney_context":/\b(?:sofas?|couches?|upholstery)\b/i.test(text)?"sofa_context":found==="ac"?"ac_context":found==="washer"?"washer_context":found==="purifier"?"purifier_context":null;
   const priorObject=prior?.signals?.find(v=>["fan_context","tap_context","chimney_context","sofa_context","ac_context","washer_context","purifier_context"].includes(v));
   const explicitNew=found!=="unknown"||unsupportedObject||(specificClean&&cleanTask);
@@ -207,18 +219,32 @@ function interpretHubBase(text,prior){
     leak:/leak/i,failure:/won.t|not (start|work|dispens)|performance issue|broken/i,coverage:/warranty|cover(age|ed)?\b/i,
     recurrence:/again|recurr|recur|recent.*repair|repair.*recent|came back|returned/i,history:/history|last.*visit|last.*service|recorded parts/i,
     maintenance:/maintenance|remind|care guidance/i,preferences:/preference|preferred time/i};
-  let signals=Object.keys(rules).filter(k=>rules[k].test(text));
+  let signals=Object.keys(rules).filter(k=>rules[k].test(k==="hazard"||k==="resolved"?text:positiveText));
   if(signals.includes("hazard"))return {category:"unknown",signals:["hazard"],component:"unknown"};
   const response=(category,signals)=>({category,signals,component:"unknown"});
-  const independentFault=/\b(?:leak(?:s|ing)?|drip(?:s|ping)?|not cooling|not working|broken|sparks?|rattl(?:e|ing|es)|squeak\w*|noisy|noise)\b/i.test(text);
+  const independentFault=/\b(?:leak(?:s|ing)?|drip(?:s|ping)?|not cooling|not working|broken|sparks?|rattl(?:e|ing|es)|squeak\w*|noisy|noise|won.t (?:turn on|start|work)|doesn.t (?:turn on|start|work))\b/i.test(positiveText);
   // A cleaning-area match plus an object inside that area is one cleaning task, not two services.
   const oneCleaningObject=cleanTask&&specificItem&&!wholeHome&&!independentFault&&!repairTask&&detected.length===2&&detected.includes("cleaning");
   const surfaceSoil=specificItem&&/\b(?:dusty|covered in dust|dust build.?up|greasy|covered in grime)\b/i.test(text)&&!independentFault&&!repairTask&&!signals.includes("installation");
   // Separate explicitly different tasks, including a resolved object and a new fault.
   if(detected.length>1&&!oneCleaningObject || cleanTask&&(independentFault||repairTask)&&/\b(?:and|also|plus)\b/i.test(text) || unsupportedObject&&detected.length&&/\b(?:and|also|plus)\b/i.test(text))return response("unknown",["multiple_tasks"]);
-  const specificOnly=cleanTask&&specificClean&&!wholeHome;
+  // Cleaning an object plus a separate fault or whole-home task is ambiguous.
+  if(cleanTask&&(independentFault||specificItem&&wholeHome))return response("unknown",["multiple_tasks"]);
+  const areaContext=bathroom?"bathroom_context":null;
+  const priorBathroom=prior?.signals?.includes("bathroom_context");
+  if(priorBathroom&&!explicitNew&&/^(?:routine cleaning|just cleaning|cleaning only|only cleaning)[.!?]?$/i.test(text.trim()))return response("other",["cleaning_task","bathroom_context"]);
+  if(priorBathroom&&/^(?:drain|drain smell|drainage|drainage smell|drain or toilet)[.!?]?$/i.test(text.trim()))return response("plumber",["service_request","bathroom_context"]);
+  if(bathroom&&/\b(?:mould|mold|mildew)\b/i.test(actionText)&&!independentFault&&!repairTask)return response("other",["unsupported_task","bathroom_context"]);
+  if(bathroom&&odor&&!cleanTask&&!independentFault&&!repairTask&&!/\b(?:drain|drainage|sewer|sewage)\b/i.test(actionText))return response("unknown",["bathroom_context","odor"]);
+  if(grooming&&explicitWomen)return response("other",["unsupported_task","haircut_context"]);
+  if(grooming&&!explicitMen)return response("men_grooming",["scope_unknown","haircut_context"]);
+  if(prior?.signals?.includes("haircut_context")&&/^(?:for men|men|mens|men.s haircut|yes,? for men|male)[.!?]?$/i.test(text.trim()))return response("men_grooming",["service_request"]);
+  if(prior?.signals?.includes("haircut_context")&&/^(?:for women|women|female|women.s haircut|another haircut)[.!?]?$/i.test(text.trim()))return response("other",["unsupported_task","haircut_context"]);
+  if(!cleanTask&&!independentFault&&!repairTask&&(negativeSoil.test(actionText)||/\b(?:works fine|works normally|working fine|working normally|not leaking|not making noise|no longer leaking|no more noise)\b/i.test(actionText))&&!signals.some(s=>["coverage","history","maintenance","installation"].includes(s)))return response(familyCategorySupported(category)?category:"unknown",["resolved"]);
+  if(historicalRepair&&!independentFault&&!cleanTask&&!signals.some(s=>["coverage","recurrence","maintenance","installation"].includes(s))&&familyCategorySupported(category))return response(category,["history"]);
+  const specificOnly=cleanTask&&specificClean&&!wholeHome&&(!bathroom||specificItem||soilTask);
   const cleaningReply=prior?.waiting&&/^(?:cleaning only|dusting only|just cleaning|only routine cleaning|just needs cleaning|it needs cleaning|just clean it)[.!?]?$/i.test(text.trim());
-  if(specificOnly||cleaningReply||surfaceSoil)return response("other",["cleaning_task",...(objectSignal||cleaningReply&&priorObject?[objectSignal||priorObject]:[])]);
+  if(specificOnly||cleaningReply||surfaceSoil)return response("other",["cleaning_task",...(objectSignal||cleaningReply&&priorObject||areaContext?[objectSignal||priorObject||areaContext]:[])]);
   if(cleanTask&&specificItem&&wholeHome)return response("unknown",["multiple_tasks"]);
   if(unsupportedObject)return response("other",[repairTask?"unsupported_repair":"unsupported_task",...(objectSignal?[objectSignal]:[])]);
   // A resolved symptom is not demand, but an explicit cleaning request remains a cleaning request.
@@ -230,10 +256,11 @@ function interpretHubBase(text,prior){
     if(/drum smells|drain smells/i.test(text))return response("washer",["odor","odor_location"]);
     return response("washer",["odor"]);
   }
+  if(category==="plumber"&&bathroom&&odor&&/\b(?:drain|drainage|sewer|sewage)\b/i.test(text))signals.push("service_request","bathroom_context");
   if(category==="electrician"&&fan)signals.push("fan_context");
   if(category==="plumber"&&tap)signals.push("tap_context");
   if(/medical|injur(?:y|ed)|pregnan|allerg|diagnos|pain relief|chest pain/i.test(text) && ["women_grooming","women_spa","men_grooming","men_massage"].includes(category))return {category:"other",signals:["unclear"],component:"unknown"};
-  if(detected.length===1 && explicitFamilyRequest(category,text))signals.push("service_request");
+  if(detected.length===1 && explicitFamilyRequest(category,positiveText))signals.push("service_request");
   if(prior?.waiting && category===prior.category && category==="electrician" && /^(making noise|install it)[.!?]?$/i.test(text.trim()))signals.push("service_request");
   if(prior?.waiting && category===prior.category && category==="plumber" && /^(leaking|dripping)[.!?]?$/i.test(text.trim()))signals.push("service_request");
   if(category==="electrician"&&fan&&/\b(?:fan|fans)\b/i.test(text)&&!signals.some(s=>["installation","noise","failure","service_request","history","coverage","maintenance","recurrence"].includes(s)))signals.push("unclear");
