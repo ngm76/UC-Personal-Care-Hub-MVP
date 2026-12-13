@@ -7,6 +7,7 @@ import {verifyVisualJourney} from "./verify-visual.mjs";
 import {verifyCareConnections} from "./verify-care-connections.mjs";
 import {verifyConversation} from "./verify-conversation.mjs";
 import {verifySemantic} from "./verify-semantic.mjs";
+import {verifyComposer} from "./verify-composer.mjs";
 // Run with the project virtual environment active. Edge is used only for UI verification.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -71,7 +72,7 @@ try {
     }
     throw Error("Timed out waiting for " + expression);
   }
-  const sizes={small:[360,740],mobile:[390,844],large:[440,900],desktop:[1440,960]};
+  const sizes={small:[360,740],mobile:[390,844],wide:[430,900],large:[440,900],desktop:[1440,960]};
   async function resize(size) {
     const [width,height]=sizes[size];
     await cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:size!=="desktop"});
@@ -96,7 +97,11 @@ try {
     }
   }
   await waitFor("document.readyState==='complete' && document.querySelectorAll('.service').length===3");
-  if(liveCheck || process.env.HUB_VERIFY_SEMANTIC==="1"){
+  if(process.env.HUB_VERIFY_COMPOSER==="1"){
+    if(liveCheck)throw Error("Composer checks are offline only");
+    await verifyComposer({evaluate,waitFor,capture,cdp,origin});
+    await cdp("Browser.close",{}).catch(()=>{});socket.close();
+  }else if(liveCheck || process.env.HUB_VERIFY_SEMANTIC==="1"){
     if(!liveCheck)throw Error("Semantic comparison requires configured live AI. Offline regression uses existing switches.");
     await verifySemantic({evaluate,waitFor,capture,cdp,origin});
     await cdp("Browser.close",{}).catch(()=>{});socket.close();

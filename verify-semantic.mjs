@@ -86,7 +86,7 @@ export async function verifySemantic({evaluate,waitFor,capture,cdp,origin}){
       if(!on)failures.push({text,expected,actual:{tool:after.tool,service:after.service_id,mode:after.mode}});
       const card=await evaluate("document.querySelector('#thread .hub-answer:last-child')?.innerText||''");
       const cta=await evaluate("!![...document.querySelectorAll('#thread .hub-answer:last-child button')].find(b=>b.textContent==='View service')");
-      assert.equal(cta,!!after.service_id);assert.ok(await evaluate("!document.querySelector('#form').hidden && !document.querySelector('#send').disabled"));
+      assert.equal(cta,!!after.service_id);assert.ok(await evaluate("!document.querySelector('#form').hidden && !document.querySelector('#message').disabled && document.querySelector('#send').disabled===!document.querySelector('#message').value.trim()"));
       const trace=after.trace||null;
       console.log("SEMANTIC EVIDENCE",JSON.stringify({text,expected,offline:{tool:before.tool,service:before.service_id,pass:off,message:before.message},live:{tool:after.tool,service:after.service_id,pass:on,mode:after.mode,model:after.model,tokens:after.tokens,trace,card}}));
       if(on&&after.service_id){await evaluate("[...document.querySelectorAll('#thread .hub-answer:last-child button')].find(b=>b.textContent==='View service').click()");await waitFor("!document.querySelector('#inAppModalBackdrop').classList.contains('hidden')");assert.equal(await evaluate("document.querySelector('#inAppModalContent h2').textContent"),await evaluate("familyOptions.find(o=>o.id==="+JSON.stringify(after.service_id)+").title"));await evaluate("closeInAppModal()");}

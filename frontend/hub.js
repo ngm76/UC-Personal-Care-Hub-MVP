@@ -325,6 +325,7 @@ function interpretHubBase(text,prior){
   return {category,signals:signals.length?[...new Set(signals)].slice(0,12):["unclear"],component:part||(same&&prior?.waiting&&!explicitNew&&followup?prior.component:"unknown")||"unknown"};
 }
 async function sendHubTurn(text){
+  $id("privacy").textContent="Use fictional, non-sensitive details. Offline guidance stays outside Groq.";
   if(busy)return;
   keepComposerVisible();
   const request=interpretHub(text,hubConversation),profiles=Object.values(state.appliances).filter(p=>(p.category||categoryOf(p.name))===request.category);
@@ -332,7 +333,7 @@ async function sendHubTurn(text){
   const omitHistory=hubConversation?.skipHistory && hubConversation.category===request.category;
   const active=omitHistory||!historyIntent?null:profiles.find(p=>p.id===hubConversation?.profile);
   if(profiles.length && !active && historyIntent && !omitHistory && !request.signals.includes("hazard")){
-    bubble("Care assistant","Choose a care item to use its latest eight or fewer visits, or continue without history.");choices([]);
+    bubble("AI Service Advisor","Choose a care item to use its latest eight or fewer visits, or continue without history.");choices([]);
     for(const p of profiles){const b=node("button",careName(p));b.onclick=()=>{hubConversation={...request,profile:p.id,ids:p.records.slice(0,8).map(r=>r.id)};sendHubTurn(text);};$id("quick").append(b);}const skip=node("button","Continue without history");skip.onclick=()=>{hubConversation={...request,skipHistory:true};sendHubTurn(text);};$id("quick").append(skip);return;
   }
   const ids=active && active.id===hubConversation?.profile?hubConversation?.ids:null;
@@ -342,7 +343,7 @@ async function sendHubTurn(text){
     source:r.source==="External customer record"?"external":r.source==="Customer-edited report"?"edited":"demo",
     guidance:r.details?.guidance?.startsWith("Monitor")?"monitor":"unknown"}));
   // Preferences are resolved on-device, never included in a continuity request.
-  busy=true;const generation=hubVersion;
+  busy=true;const generation=hubVersion;syncComposer();
   pending=null;$id("retry").hidden=true;$id("status").textContent="Checking your request…";$id("send").disabled=true;
   try{
     const resp=await fetch((window.API_ORIGIN||"")+"/api/continuity",{method:"POST",headers:{"Content-Type":"application/json"},
@@ -387,6 +388,7 @@ function renderAdvisorReply(text,a,request,records){
 }
 
 async function sendSemanticTurn(text,{repeat=false,declined=false}={}){
+  $id("privacy").textContent="Use fictional, non-sensitive details. Your message is processed by Groq.";
   if(busy)return;
   keepComposerVisible();
   const active=state.appliances[hubConversation?.profile];
@@ -396,7 +398,7 @@ async function sendSemanticTurn(text,{repeat=false,declined=false}={}){
     covered:["bearing","filter","pump","motor"].includes(r.covered)?r.covered:"unknown",
     source:r.source==="External customer record"?"external":r.source==="Customer-edited report"?"edited":"demo",
     guidance:r.details?.guidance?.startsWith("Monitor")?"monitor":"unknown"}));
-  const generation=hubVersion;busy=true;pending=null;
+  const generation=hubVersion;busy=true;pending=null;syncComposer();
   $id("retry").hidden=true;$id("send").disabled=true;$id("status").textContent="Checking your request…";
   try{
     const resp=await fetch((window.API_ORIGIN||"")+"/api/semantic",{method:"POST",headers:{"Content-Type":"application/json"},
@@ -417,10 +419,10 @@ async function sendSemanticTurn(text,{repeat=false,declined=false}={}){
     if(a.needs_history&&!declined){
       const profiles=Object.values(state.appliances).filter(p=>(p.category||categoryOf(p.name))===a.category&&p.records.length);
       if(profiles.length){
-        bubble("Care assistant","Would you like to use saved visits for this care item? Nothing is selected automatically.");
+        bubble("AI Service Advisor","Would you like to use saved visits for this care item? Nothing is selected automatically.");
         choices([]);
         for(const p of profiles){const btn=node("button",careName(p)+" · use latest "+Math.min(p.records.length,8)+" visits");btn.onclick=()=>{hubConversation={...hubConversation,profile:p.id,ids:p.records.slice(0,8).map(v=>v.id)};sendSemanticTurn(text,{repeat:true});};$id("quick").append(btn);}
-        const skip=node("button","Continue without history");skip.onclick=()=>{hubConversation={...hubConversation,skipHistory:true};choices([]);bubble("Care assistant","No saved history will be used. You can continue asking about the service.");};$id("quick").append(skip);
+        const skip=node("button","Continue without history");skip.onclick=()=>{hubConversation={...hubConversation,skipHistory:true};choices([]);bubble("AI Service Advisor","No saved history will be used. You can continue asking about the service.");};$id("quick").append(skip);
         revealReply($id("quick"));
       }
     }

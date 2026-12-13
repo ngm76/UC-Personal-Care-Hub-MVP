@@ -18,7 +18,7 @@ export async function verifyConversation({evaluate,waitFor,capture,cdp,origin,li
   const click=selector=>evaluate("document.querySelector("+JSON.stringify(selector)+").click()");
   const reset=()=>click("#reset");
   const composer=async()=>{
-    const result=await evaluate("(()=>{const f=document.querySelector('#form'),m=document.querySelector('#message'),send=document.querySelector('#send'),nav=document.querySelector('.bar nav').getBoundingClientRect(),r=send.getBoundingClientRect(),mr=m.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {visible:!f.hidden&&getComputedStyle(f).display!=='none',enabled:!m.disabled&&!send.disabled,reachable:r.top>=0&&r.bottom<=nav.top+1&&mr.top>=0&&mr.bottom<=nav.top+1&&!!hit&&(hit===send||send.contains(hit)),form:r.bottom,nav:nav.top};})()");
+    const result=await evaluate("(()=>{const f=document.querySelector('#form'),m=document.querySelector('#message'),send=document.querySelector('#send'),nav=document.querySelector('.bar nav').getBoundingClientRect(),r=send.getBoundingClientRect(),mr=m.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {visible:!f.hidden&&getComputedStyle(f).display!=='none',enabled:!m.disabled&&send.disabled===!m.value.trim(),reachable:r.top>=0&&r.bottom<=nav.top+1&&mr.top>=0&&mr.bottom<=nav.top+1&&!!hit&&(hit===send||send.contains(hit)),form:r.bottom,nav:nav.top};})()");
     assert.ok(result.visible&&result.enabled&&result.reachable,"Composer not usable: "+JSON.stringify(result));
   };
   const ask=async(prompt,expected)=>{
